@@ -104,7 +104,6 @@ window.addEventListener('error', function (e) {
     // Пусто = демо-режим: данные никуда не отправляются.
     ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
     STUDY_TITLE: 'Исследование способов представления математической информации',
-    RESEARCHER: '[ФИО исследователя, организация, контакт для вопросов]',
     VERSION: 'stage1-v2',
     ITEMS_PER_PAGE: 5,
     // Замените на реальные названия групп потока. В код входит номер группы по порядку списка.
@@ -341,8 +340,7 @@ window.addEventListener('error', function (e) {
         h('label', { class: 'field', for: 'age' }, 'Возраст (полных лет)'), age,
         h('label', { class: 'field', for: 'gender' }, 'Пол'), gender,
         h('p', { class: 'muted' }, 'Оцените, насколько успешно вы осваиваете каждый из предметов в этом семестре.'),
-        h('label', { class: 'field', for: 'sgeo' }, 'Аналитическая геометрия'), sGeo,
-        h('label', { class: 'field', for: 'salg' }, 'Линейная алгебра'), sAlg,
+        h('label', { class: 'field', for: 'salg' }, 'Линейная алгебра и Аналитическая геометрия'), sAlg,
         h('label', { class: 'field', for: 'sana' }, 'Математический анализ'), sAna,
         err,
         h('div', { class: 'row' },
