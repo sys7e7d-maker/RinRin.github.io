@@ -89,7 +89,7 @@
   const CONFIG = {
     // Адрес веб-приложения Apps Script (оканчивается на /exec).
     // Пусто = демо-режим: данные никуда не отправляются.
-    ENDPOINT: 'https://script.google.com/macros/s/AKfycby_TV0_ks81HniHcSouczFWdvdE_ZnJkTV4g2zUKbjiykkd1a3s6LjteemAn9qizOJxrw/exec',
+    ENDPOINT: 'https://script.google.com/macros/s/AKfycbywhLZ-ZkhCumD69bvTvO1q3zT9bLPW9tlSoOMgnTNjuJErH8O0IF8Dlm9--KErLplrPQ/exec',
     STUDY_TITLE: 'Исследование способов представления математической информации',
     RESEARCHER: '[ФИО исследователя, организация, контакт для вопросов]',
     VERSION: 'stage1-v2',
@@ -192,6 +192,12 @@
     return String(s || '').toUpperCase().replace(/[\s.]+/g, '').replace(/Ё/g, 'Е')
       .split('').map(function (ch) { return LAT2CYR[ch] || ch; }).join('');
   }
+  var ENDPOINT_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[^\/]+\/exec$/;
+  function endpointWarning() {
+    if (!CONFIG.ENDPOINT) return '';
+    if (ENDPOINT_RE.test(CONFIG.ENDPOINT)) return '';
+    return 'Адрес не похож на адрес веб-приложения Apps Script: он должен начинаться с https://script.google.com/macros/s/ и оканчиваться на /exec (не /dev и не ссылка на таблицу или редактор).';
+  }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function buildCode(groupIdx, journalNo, initials) { return (groupIdx + 1) + '-' + pad2(journalNo) + '-' + initials; }
 
@@ -220,6 +226,7 @@
     if (pending && state.screen !== 'sending' && state.screen !== 'done' && state.screen !== 'failed') {
       return screenPending(pending);
     }
+    if (location.hash === '#test') return screenTest();
     var s = state.screen;
     if (s === 'consent') return screenConsent();
     if (s === 'code') return screenCode();
@@ -412,26 +419,54 @@
 
   function postOnce(payload) {
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
     return fetch(CONFIG.ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       signal: ctrl ? ctrl.signal : undefined
-    }).then(function (r) { return r.json(); })
-      .then(function (j) { clearTimeout(timer); return !!(j && j.ok === true); })
-      .catch(function () { clearTimeout(timer); return false; });
+    }).then(function (r) {
+      var st = r.status;
+      return r.text().then(function (t) {
+        clearTimeout(timer);
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        if (j && j.ok === true) return { ok: true };
+        if (j && j.error) return { ok: false, info: 'сервер сообщает: ' + j.error };
+        return { ok: false, info: 'код ответа ' + st + ', ответ сервера не распознан (проверьте в Apps Script: доступ «Все», актуальная версия развёртывания)' };
+      });
+    }).catch(function (e) {
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') return { ok: false, info: 'сервер не ответил за 10 секунд (проверьте развёртывание Apps Script: доступ «Все», адрес /exec, выданы разрешения)' };
+      return { ok: false, info: 'нет связи с сервером или неверный адрес (' + (e && e.name ? e.name : 'ошибка') + ')' };
+    });
+  }
+
+  function setSendStatus(attempt, total, t0) {
+    var el = document.getElementById('sendstatus');
+    if (!el) return;
+    var sec = Math.round((Date.now() - t0) / 1000);
+    el.textContent = 'Попытка ' + attempt + ' из ' + total + ', прошло ' + sec + ' с' +
+      (sec >= 20 ? '. Связь медленная, ждём ответ сервера.' : '');
   }
 
   async function sendWithRetry(payload) {
-    // Случайная пауза перед первой попыткой: разгружает сервер, если все нажали «Завершить» одновременно
-    await sleep(Math.random() * 3000);
-    var delays = [0, 2500, 6000, 11000];
-    for (var i = 0; i < delays.length; i++) {
-      if (delays[i]) await sleep(delays[i] + Math.random() * 1500);
-      if (await postOnce(payload)) return true;
-    }
-    return false;
+    var t0 = Date.now();
+    var delays = [0, 3000, 7000];
+    var attempt = 1;
+    var tick = setInterval(function () { setSendStatus(attempt, delays.length, t0); }, 1000);
+    try {
+      // Случайная пауза перед первой попыткой: разгружает сервер, если все нажали «Завершить» одновременно
+      await sleep(Math.random() * 3000);
+      var last = { ok: false, info: 'неизвестная ошибка' };
+      for (var i = 0; i < delays.length; i++) {
+        attempt = i + 1; setSendStatus(attempt, delays.length, t0);
+        if (delays[i]) await sleep(delays[i] + Math.random() * 1000);
+        last = await postOnce(payload);
+        if (last.ok) return last;
+      }
+      return last;
+    } finally { clearInterval(tick); }
   }
 
   function finish() {
@@ -447,17 +482,43 @@
       window.__demoPayload = payload;
       return go('done');
     }
-    var ok = await sendWithRetry(payload);
-    if (ok) { lsDel(LS_PENDING); go('done'); } else { go('failed'); }
+    var res = await sendWithRetry(payload);
+    if (res.ok) { lsDel(LS_PENDING); go('done'); }
+    else { state.lastError = res.info; save(); go('failed'); }
   }
 
   function backupText(payload) {
     try { return btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); } catch (e) { return ''; }
   }
 
+  function screenTest() {
+    var out = h('pre', { class: 'muted', style: 'white-space:pre-wrap;word-break:break-word' });
+    function log(t) { out.textContent += t + '\n'; }
+    var btn = h('button', { class: 'btn', onclick: async function () {
+      out.textContent = '';
+      if (!CONFIG.ENDPOINT) { log('1. ENDPOINT не задан в index.html: страница работает в демо-режиме и ничего не отправляет.'); return; }
+      log('1. Адрес задан: ' + CONFIG.ENDPOINT);
+      if (endpointWarning()) log('   ВНИМАНИЕ: ' + endpointWarning());
+      try {
+        var c = new AbortController(); var tm = setTimeout(function () { c.abort(); }, 10000);
+        var r = await fetch(CONFIG.ENDPOINT, { signal: c.signal });
+        var t = await r.text(); clearTimeout(tm);
+        log('2. Проверка адреса (GET), код ' + r.status + ': ' + t.slice(0, 200));
+      } catch (e) { log('2. Адрес не отвечает за 10 секунд или недоступен (' + (e && e.name) + '). Проверьте адрес, доступ «Все» и выданные разрешения.'); return; }
+      var answers = []; for (var i = 0; i < N; i++) answers.push(3);
+      var res = await postOnce({ version: 'test', submissionId: 'test-' + uid(), code: '0-00-ТЕС', group: 0, journalNo: 0,
+        startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), durationSec: 0,
+        anketa: { age: 0, gender: 'x', selfGeometry: 0, selfAlgebra: 0, selfAnalysis: 0 }, answers: answers, pageTimes: [] });
+      log('3. Тестовая запись (POST): ' + (res.ok ? 'УСПЕШНО. В таблице на листе stage1 появилась строка с кодом 0-00-ТЕС, удалите её.' : 'ОШИБКА, ' + res.info));
+    } }, 'Проверить связь');
+    app.append(h('h1', {}, 'Проверка связи'),
+      h('div', { class: 'card' }, h('p', {}, 'Служебная страница для исследователя. Нажмите кнопку и прочитайте результат.'), btn, out));
+  }
+
   function screenSending() {
     app.append(h('h1', {}, 'Отправляем ответы…'),
-      h('div', { class: 'card' }, h('p', {}, 'Пожалуйста, не закрывайте страницу. Это занимает несколько секунд.')));
+      h('div', { class: 'card' }, h('p', {}, 'Пожалуйста, не закрывайте страницу. Обычно это занимает несколько секунд.'),
+        h('p', { class: 'muted', id: 'sendstatus' }, 'Подключаемся…')));
   }
 
   function codeBlock(code) {
@@ -485,6 +546,8 @@
       h('div', { class: 'card' },
         h('p', { class: 'bad' }, 'Возможно, пропал интернет. Ваши ответы сохранены в телефоне.'),
         h('p', {}, 'Нажмите «Отправить ещё раз». Если не получается, покажите экран исследователю.'),
+        h('p', { class: 'muted' }, 'Техническая причина: ' + (state.lastError || 'неизвестно')),
+        endpointWarning() ? h('p', { class: 'bad' }, endpointWarning()) : null,
         codeBlock(state.code), again,
         h('details', {}, h('summary', {}, 'Резервная копия ответов'), txt))
     );
@@ -505,6 +568,7 @@
   // для тестов
   window.__stage1 = { normalizeInitials: normalizeInitials, INITIALS_RE: INITIALS_RE, buildCode: buildCode, N: N, ITEMS: ITEMS };
 
+  window.addEventListener('hashchange', render);
   render();
 })();
 </script>
