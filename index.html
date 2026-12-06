@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Исследование: опрос, часть 1</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2430; --muted: #5b6676;
+    --line: #d5dae2; --accent: #2457c5; --accent-text: #ffffff;
+    --bad: #b3261e; --ok: #1b7a3d; --soft: #e8eefb;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --card: #1b212b; --text: #e8ecf3; --muted: #a2adbd;
+      --line: #364052; --accent: #6b95ee; --accent-text: #0b1020;
+      --bad: #ff8a80; --ok: #7fd69a; --soft: #233049;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 17px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  main { max-width: 600px; margin: 0 auto; padding: 16px 14px 40px; }
+  h1 { font-size: 1.35rem; line-height: 1.3; margin: 8px 0 12px; }
+  h2 { font-size: 1.1rem; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 12px 0; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 8px; }
+  .bar .track { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .bar .label { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  label.field { display: block; margin: 12px 0 4px; font-weight: 600; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 12px; font-size: 1.05rem; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  input.code { text-transform: uppercase; letter-spacing: .12em; font-size: 1.25rem; text-align: center; }
+  .err { color: var(--bad); font-size: .92rem; margin-top: 6px; min-height: 1.2em; }
+  .btn {
+    display: inline-block; width: 100%; padding: 14px 16px; margin-top: 14px;
+    border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text);
+    font-size: 1.05rem; font-weight: 600; cursor: pointer;
+  }
+  .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; }
+  .row .btn { margin-top: 14px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; }
+  .check input { width: 22px; height: 22px; margin-top: 3px; flex: none; }
+  .item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 12px 0; background: var(--card); }
+  .item.missing { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+  .item .q { margin: 0 0 10px; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .opt { position: relative; }
+  .opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .opt span {
+    display: flex; align-items: center; justify-content: center; min-height: 48px;
+    border: 1px solid var(--line); border-radius: 10px; font-weight: 600; background: var(--bg);
+  }
+  .opt input:checked + span { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .opt input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .ends { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+  .bigcode {
+    font-size: 2rem; font-weight: 700; letter-spacing: .15em; text-align: center;
+    background: var(--soft); border-radius: 12px; padding: 14px; margin: 10px 0;
+  }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  details { margin-top: 12px; }
+  textarea { width: 100%; min-height: 110px; font-size: .8rem; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+</style>
+</head>
+<body>
+<main id="app"><noscript>Для прохождения опроса нужен включённый JavaScript.</noscript></main>
+
+<script>
+/* Страховка: если в основном коде ошибка, показать её вместо белого экрана */
+window.addEventListener('error', function (e) {
+  var app = document.getElementById('app');
+  if (!app || app.querySelector('.card')) return;
+  var box = document.createElement('div');
+  box.style.cssText = 'margin:16px;padding:14px;border:2px solid #b3261e;border-radius:12px;font:16px/1.5 sans-serif;color:#b3261e;background:#fff';
+  box.textContent = 'Ошибка в коде страницы: ' + (e.message || 'неизвестная') + (e.lineno ? ' (строка ' + e.lineno + ')' : '') +
+    '. Чаще всего это значит, что при вставке адреса сервера в index.html нарушены кавычки: адрес должен стоять между двумя одинарными прямыми кавычками, как ENDPOINT: \'https://...\'';
+  app.appendChild(box);
+});
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================== НАСТРОЙКИ ===================== */
+  const CONFIG = {
+    // Адрес веб-приложения Apps Script (оканчивается на /exec).
+    // Пусто = демо-режим: данные никуда не отправляются.
+    ENDPOINT: '',
+    STUDY_TITLE: 'Исследование способов представления математической информации',
+    RESEARCHER: '[ФИО исследователя, организация, контакт для вопросов]',
+    VERSION: 'stage1-v2',
+    ITEMS_PER_PAGE: 5,
+    // Замените на реальные названия групп потока. В код входит номер группы по порядку списка.
+    GROUPS: ['Группа 1', 'Группа 2', 'Группа 3', 'Группа 4']
+  };
+
+  const SCALE_LOW = 'Совсем не согласен(на)';
+  const SCALE_HIGH = 'Полностью согласен(на)';
+
+  /* ===================== ПУНКТЫ ОПРОСНИКА ===================== */
+  const ITEMS = [
+    [1, 'В студенческие годы я очень хорошо справлялся(-ась) с задачами по стереометрии.'],
+    [2, 'Мне трудно выражать свои мысли в письменной форме.'],
+    [3, 'Если бы мне пришлось выбирать между инженерными специальностями и изобразительным искусством, я бы предпочёл(-ла) инженерные специальности.'],
+    [4, 'С моими словесными способностями я мог(ла) бы сделать карьеру в области языка и литературы.'], // перефразировано
+    [5, 'Архитектура интересует меня больше, чем живопись.'],
+    [6, 'Мои мысленные образы очень красочные и яркие.'],
+    [7, 'При чтении учебника я предпочитаю схематические диаграммы и наброски красочным и наглядным иллюстрациям.'],
+    [8, 'Я рассказываю шутки и истории лучше, чем большинство людей.'],
+    [9, 'Написание эссе даётся мне трудно, и я совершенно не получаю от этого удовольствия.'],
+    [10, 'Мои мысленные образы больше напоминают схематические представления предметов и событий, а не детализированные изображения.'],
+    [11, 'При чтении художественной литературы я обычно формирую чёткий и подробный мысленный образ описываемой сцены или комнаты.'],
+    [12, 'Если бы мне пришлось выбирать между инженерными специальностями и изобразительным искусством, я бы выбрал(-а) изобразительное искусство.'],
+    [13, 'У меня фотографическая память.'],
+    [14, 'Я могу легко представить и мысленно вращать трёхмерные геометрические фигуры.'],
+    [15, 'Мне нравятся изображения с яркими цветами и необычными формами, характерными для современного искусства.'],
+    [16, 'Мои вербальные навыки превосходны.'],
+    [17, 'Размышляя об абстрактном понятии (или здании), я представляю в уме абстрактную схематическую конструкцию или её чертёж, а не конкретное реалистичное здание.'],
+    [18, 'Заходя в знакомый магазин за определённым товаром, я могу легко представить точное расположение нужного товара, полку, на которой он находится, её расположение и окружающие товары.'],
+    [19, 'Мне гораздо проще собирать мебель (например, тумбу под телевизор или стул), если у меня есть подробные письменные инструкции, чем если бы я располагал(-а) только схемой или изображением.'],
+    [20, 'Мои мысленные образы очень яркие и фотографически точные.'],
+    [21, 'Объясняя что-либо, я предпочёл(-ла) бы использовать устные объяснения, а не рисунки или схемы.'],
+    [22, 'Если бы кто-то назвал мне два двузначных числа для сложения (например, 43 и 32), я бы просто выполнил(-а) сложение, не представляя числа визуально.'],
+    [23, 'Мои мысленные образы различных предметов очень похожи на реальные предметы, которые я видел(-а), по размеру, форме и цвету.'],
+    [24, 'Обычно я не пытаюсь визуализировать или представлять схемы при чтении учебника.'],
+    [25, 'Обычно у меня не возникает множества спонтанных ярких мысленных образов; я использую мысленную визуализацию преимущественно при решении некоторых задач, например математических.'],
+    [26, 'Когда я представляю лицо друга, у меня возникает совершенно чёткий и яркий образ.'],
+    [27, 'У меня превосходные способности к выполнению технических чертежей.'],
+    [28, 'При воспоминании о сцене я использую словесные описания, а не мысленные образы.'],
+    [29, 'Я могу легко запоминать большое количество визуальных деталей, которые другие люди могли бы даже не заметить. Например, я автоматически запоминаю, какого цвета рубашку носил человек или какого цвета были его волосы и обувь.'],
+    [30, 'Я могу легко начертить план здания, с которым хорошо знаком(-а).'],
+    [31, 'В школе у меня не было проблем с геометрией.'],
+    [32, 'Я хорошо играю в пространственные игры, предполагающие составление фигур из отдельных элементов (например, Lego, Tetris, оригами).'],
+    [33, 'Иногда мои мысленные образы настолько яркие и устойчивые, что мне трудно их игнорировать.'],
+    [34, 'Я могу закрыть глаза и легко представить сцену, свидетелем которой был(-а).'],
+    [35, 'Я умею обращаться со словами лучше большинства людей.'], // перефразировано
+    [36, 'Я бы предпочёл(-ла) словесное описание предмета или человека, а не его изображение.'],
+    [37, 'Я всегда обращаю внимание на структуру предложений.'],
+    [38, 'Мои мысленные образы скорее схематические, чем красочные и наглядные.'],
+    [39, 'Мне нравится переформулировать свои мысли разными способами ради разнообразия как в письменной, так и в устной речи.'],
+    [40, 'Я запоминаю информацию визуально. Например, я могу вспомнить, что люди заказывали на ужин, а также описать, как они сидели и как выглядели, вероятно, более подробно, чем могу пересказать, что именно они говорили.'],
+    [41, 'Иногда мне трудно точно выразить то, что я хочу сказать.'],
+    [42, 'Мне трудно представить, как именно будет выглядеть трёхмерная геометрическая фигура после вращения.'],
+    [43, 'Мысленные визуальные образы постоянно присутствуют в моей голове. Они совершенно отчётливые.'],
+    [44, 'Мои способности к графическому изображению позволили бы мне построить карьеру в области архитектуры.'],
+    [45, 'Когда я слышу диктора радио или диджея, которого никогда не видел(-а), я обычно начинаю представлять, как он или она может выглядеть.']
+  ];
+  const N = ITEMS.length;
+
+  /* ===================== ВСПОМОГАТЕЛЬНОЕ ===================== */
+  const app = document.getElementById('app');
+  const LS_STATE = 'stage1_state_v2';
+  const LS_PENDING = 'stage1_pending_v2';
+
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === false || v === null || v === undefined) return;
+      if (k === 'class') e.className = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else e.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      kids.forEach(function (c) {
+        if (c === null || c === undefined || c === false) return;
+        e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      });
+    }
+    return e;
+  }
+
+  var LAT2CYR = { A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х', Y: 'У' };
+  var INITIALS_RE = /^[А-Я]{2}[А-Я-]$/;
+  function normalizeInitials(s) {
+    return String(s || '').toUpperCase().replace(/[\s.]+/g, '').replace(/Ё/g, 'Е')
+      .split('').map(function (ch) { return LAT2CYR[ch] || ch; }).join('');
+  }
+  var ENDPOINT_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[^\/]+\/exec$/;
+  function endpointWarning() {
+    if (!CONFIG.ENDPOINT) return '';
+    if (ENDPOINT_RE.test(CONFIG.ENDPOINT)) return '';
+    return 'Адрес не похож на адрес веб-приложения Apps Script: он должен начинаться с https://script.google.com/macros/s/ и оканчиваться на /exec (не /dev и не ссылка на таблицу или редактор).';
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function buildCode(groupIdx, journalNo, initials) { return (groupIdx + 1) + '-' + pad2(journalNo) + '-' + initials; }
+
+  /* ===================== СОСТОЯНИЕ ===================== */
+  var state = lsGet(LS_STATE) || {
+    screen: 'consent', startedAt: null, submissionId: null,
+    code: '', groupIdx: null, journalNo: null, initials: '',
+    anketa: {}, answers: {}, pageTimes: []
+  };
+  var enteredAt = Date.now();
+  function save() { lsSet(LS_STATE, state); }
+
+  function go(screen) {
+    state.pageTimes.push({ screen: state.screen, sec: Math.round((Date.now() - enteredAt) / 1000) });
+    state.screen = screen;
+    enteredAt = Date.now();
+    save();
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /* ===================== ЭКРАНЫ ===================== */
+  function render() {
+    app.textContent = '';
+    var pending = lsGet(LS_PENDING);
+    if (pending && state.screen !== 'sending' && state.screen !== 'done' && state.screen !== 'failed') {
+      return screenPending(pending);
+    }
+    if (location.hash === '#test') return screenTest();
+    var s = state.screen;
+    if (s === 'consent') return screenConsent();
+    if (s === 'code') return screenCode();
+    if (s === 'anketa') return screenAnketa();
+    if (s.indexOf('items:') === 0) return screenItems(parseInt(s.split(':')[1], 10));
+    if (s === 'sending') return screenSending();
+    if (s === 'done') return screenDone();
+    if (s === 'failed') return screenFailed();
+    state.screen = 'consent'; render();
+  }
+
+  function screenConsent() {
+    var cb = h('input', { type: 'checkbox', id: 'agree' });
+    var btn = h('button', { class: 'btn', disabled: true, onclick: function () {
+      state.startedAt = new Date().toISOString();
+      state.submissionId = uid();
+      go('code');
+    } }, 'Начать');
+    cb.addEventListener('change', function () { btn.disabled = !cb.checked; });
+    app.append(
+      h('h1', {}, CONFIG.STUDY_TITLE),
+      h('div', { class: 'card' },
+        h('p', {}, 'Вас приглашают принять участие в научном исследовании. Это первая часть: короткий опрос о том, как вы представляете и обрабатываете информацию. Он займёт около 10 минут.'),
+        h('p', {}, 'В опросе не собираются ваше имя, почта и номер телефона. Ответы связываются только с кодом (номер группы, номер в журнале, инициалы): он нужен, чтобы сопоставить ваши ответы в двух частях исследования. Код используется только для этого, а результаты будут представлены в научной работе в обобщённом виде, без указания имён.'),
+        h('p', {}, 'Участие добровольное. Вы можете отказаться и прекратить опрос в любой момент, просто закрыв страницу, без каких-либо последствий. Правильных и неправильных ответов нет.'),
+        h('p', { class: 'muted' }, 'Исследователь: ' + CONFIG.RESEARCHER),
+        h('div', { class: 'check' }, cb, h('label', { for: 'agree' }, 'Я прочитал(а) информацию и согласен(на) участвовать.')),
+        btn
+      )
+    );
+  }
+
+  function screenCode() {
+    var grp = h('select', { id: 'grp' }, h('option', { value: '' }, 'Выберите'),
+      CONFIG.GROUPS.map(function (g, i) { return h('option', { value: String(i) }, g); }));
+    if (state.groupIdx !== null && state.groupIdx !== undefined) grp.value = String(state.groupIdx);
+    var num = h('input', { type: 'number', id: 'num', inputmode: 'numeric', min: '1', max: '99', value: state.journalNo || '' });
+    var ini = h('input', { type: 'text', class: 'code', id: 'ini', autocomplete: 'off', autocapitalize: 'characters',
+      maxlength: '3', placeholder: 'ИИП', value: state.initials || '' });
+    var preview = h('div', { class: 'bigcode' });
+    var err = h('div', { class: 'err', role: 'alert' });
+    function upd() {
+      err.textContent = '';
+      var g = grp.value === '' ? '?' : (parseInt(grp.value, 10) + 1);
+      var n = parseInt(num.value, 10);
+      preview.textContent = g + '-' + (n > 0 ? pad2(n) : '??') + '-' + (normalizeInitials(ini.value) || '???');
+    }
+    ['input', 'change'].forEach(function (ev) { [grp, num, ini].forEach(function (el) { el.addEventListener(ev, upd); }); });
+    upd();
+    app.append(
+      h('h1', {}, 'Ваш личный код'),
+      h('div', { class: 'card' },
+        h('p', {}, 'Код нужен, чтобы связать ваши ответы в первой и второй частях исследования. Укажите группу, номер в журнале и инициалы; код получится автоматически. На второй встрече введите те же данные.'),
+        h('label', { class: 'field', for: 'grp' }, 'Группа'), grp,
+        h('label', { class: 'field', for: 'num' }, 'Номер в журнале'), num,
+        h('label', { class: 'field', for: 'ini' }, 'Инициалы (три буквы)'), ini,
+        h('p', { class: 'muted' }, 'Первые буквы фамилии, имени и отчества. Если отчества нет, третьим символом поставьте дефис.'),
+        h('p', { class: 'muted' }, 'Ваш код:'), preview, err,
+        h('button', { class: 'btn', onclick: function () {
+          var g = grp.value, n = parseInt(num.value, 10), i = normalizeInitials(ini.value);
+          if (g === '') { err.textContent = 'Выберите группу.'; return; }
+          if (!(n >= 1 && n <= 99)) { err.textContent = 'Укажите номер в журнале числом.'; return; }
+          if (!INITIALS_RE.test(i)) { err.textContent = 'Введите три буквы русской раскладкой, например ИИП. Если нет отчества, третьим символом поставьте дефис.'; return; }
+          state.groupIdx = parseInt(g, 10); state.journalNo = n; state.initials = i;
+          state.code = buildCode(state.groupIdx, n, i);
+          go('anketa');
+        } }, 'Дальше')
+      )
+    );
+  }
+
+  function ratingSelect(id, val) {
+    var s = h('select', { id: id },
+      h('option', { value: '' }, 'Выберите'),
+      h('option', { value: '1' }, '1 — очень низкая'),
+      h('option', { value: '2' }, '2 — скорее низкая'),
+      h('option', { value: '3' }, '3 — средняя'),
+      h('option', { value: '4' }, '4 — скорее высокая'),
+      h('option', { value: '5' }, '5 — очень высокая'));
+    s.value = val ? String(val) : '';
+    return s;
+  }
+
+  function screenAnketa() {
+    var A = state.anketa;
+    var age = h('input', { type: 'number', id: 'age', inputmode: 'numeric', min: '15', max: '70', value: A.age || '' });
+    var gender = h('select', { id: 'gender' },
+      h('option', { value: '' }, 'Выберите'),
+      h('option', { value: 'f' }, 'Женский'),
+      h('option', { value: 'm' }, 'Мужской'));
+    gender.value = A.gender || '';
+    var sGeo = ratingSelect('sgeo', A.selfGeometry);
+    var sAlg = ratingSelect('salg', A.selfAlgebra);
+    var sAna = ratingSelect('sana', A.selfAnalysis);
+    var err = h('div', { class: 'err', role: 'alert' });
+    app.append(
+      h('h1', {}, 'Немного о вас'),
+      h('div', { class: 'card' },
+        h('label', { class: 'field', for: 'age' }, 'Возраст (полных лет)'), age,
+        h('label', { class: 'field', for: 'gender' }, 'Пол'), gender,
+        h('p', { class: 'muted' }, 'Оцените, насколько успешно вы осваиваете каждый из предметов в этом семестре.'),
+        h('label', { class: 'field', for: 'sgeo' }, 'Аналитическая геометрия'), sGeo,
+        h('label', { class: 'field', for: 'salg' }, 'Линейная алгебра'), sAlg,
+        h('label', { class: 'field', for: 'sana' }, 'Математический анализ'), sAna,
+        err,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn secondary', onclick: function () { go('code'); } }, 'Назад'),
+          h('button', { class: 'btn', onclick: function () {
+            var a = parseInt(age.value, 10);
+            if (!(a >= 15 && a <= 70)) { err.textContent = 'Укажите возраст числом от 15 до 70.'; return; }
+            if (!gender.value) { err.textContent = 'Выберите вариант в поле «Пол».'; return; }
+            if (!sGeo.value || !sAlg.value || !sAna.value) { err.textContent = 'Оцените все три предмета.'; return; }
+            state.anketa = { age: a, gender: gender.value, selfGeometry: parseInt(sGeo.value, 10),
+              selfAlgebra: parseInt(sAlg.value, 10), selfAnalysis: parseInt(sAna.value, 10) };
+            go('items:0');
+          } }, 'Дальше'))
+      )
+    );
+  }
+
+  function answeredCount() { return Object.keys(state.answers).length; }
+
+  function screenItems(p) {
+    var per = CONFIG.ITEMS_PER_PAGE;
+    var total = Math.ceil(N / per);
+    var slice = ITEMS.slice(p * per, (p + 1) * per);
+    var fill = h('div', { class: 'fill' });
+    var label = h('div', { class: 'label' });
+    function upd() {
+      var n = answeredCount();
+      fill.style.width = (n / N * 100) + '%';
+      label.textContent = 'Отвечено: ' + n + ' из ' + N;
+    }
+    var msg = h('div', { class: 'err', role: 'alert' });
+    app.append(h('div', { class: 'bar' }, h('div', { class: 'track' }, fill), label));
+    app.append(h('p', { class: 'muted' }, 'Оцените, насколько вы согласны с каждым утверждением: от 1 («' + SCALE_LOW + '») до 5 («' + SCALE_HIGH + '»).'));
+    slice.forEach(function (it) {
+      var id = it[0];
+      var box = h('div', { class: 'item', id: 'item' + id });
+      var scale = h('div', { class: 'scale', role: 'radiogroup', 'aria-label': 'Вопрос ' + id });
+      for (var v = 1; v <= 5; v++) {
+        (function (v) {
+          var r = h('input', { type: 'radio', name: 'q' + id, value: String(v), checked: state.answers[id] === v });
+          r.addEventListener('change', function () {
+            state.answers[id] = v; save(); box.classList.remove('missing'); upd();
+          });
+          scale.appendChild(h('label', { class: 'opt' }, r, h('span', {}, String(v))));
+        })(v);
+      }
+      box.append(h('p', { class: 'q' }, id + '. ' + it[1]), scale,
+        h('div', { class: 'ends' }, h('span', {}, SCALE_LOW), h('span', {}, SCALE_HIGH)));
+      app.append(box);
+    });
+    app.append(msg);
+    var last = (p === total - 1);
+    app.append(h('div', { class: 'row' },
+      h('button', { class: 'btn secondary', onclick: function () { go(p === 0 ? 'anketa' : 'items:' + (p - 1)); } }, 'Назад'),
+      h('button', { class: 'btn', onclick: function () {
+        var missing = slice.filter(function (it) { return !state.answers[it[0]]; });
+        if (missing.length) {
+          missing.forEach(function (it) { document.getElementById('item' + it[0]).classList.add('missing'); });
+          msg.textContent = 'Ответьте, пожалуйста, на все утверждения на этой странице.';
+          document.getElementById('item' + missing[0][0]).scrollIntoView({ block: 'center' });
+          return;
+        }
+        if (last) finish(); else go('items:' + (p + 1));
+      } }, last ? 'Завершить' : 'Дальше')));
+    upd();
+  }
+
+  /* ===================== ОТПРАВКА ===================== */
+  function buildPayload() {
+    var arr = [];
+    for (var i = 0; i < N; i++) arr.push(state.answers[ITEMS[i][0]] || null);
+    var fin = new Date();
+    return {
+      version: CONFIG.VERSION,
+      submissionId: state.submissionId,
+      code: state.code,
+      group: state.groupIdx + 1,
+      journalNo: state.journalNo,
+      startedAt: state.startedAt,
+      finishedAt: fin.toISOString(),
+      durationSec: Math.round((fin - new Date(state.startedAt)) / 1000),
+      anketa: state.anketa,
+      answers: arr,
+      pageTimes: state.pageTimes
+    };
+  }
+
+  function postOnce(payload) {
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
+    return fetch(CONFIG.ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      var st = r.status;
+      return r.text().then(function (t) {
+        clearTimeout(timer);
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        if (j && j.ok === true) return { ok: true };
+        if (j && j.error) return { ok: false, info: 'сервер сообщает: ' + j.error };
+        return { ok: false, info: 'код ответа ' + st + ', ответ сервера не распознан (проверьте в Apps Script: доступ «Все», актуальная версия развёртывания)' };
+      });
+    }).catch(function (e) {
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') return { ok: false, info: 'сервер не ответил за 10 секунд (проверьте развёртывание Apps Script: доступ «Все», адрес /exec, выданы разрешения)' };
+      return { ok: false, info: 'нет связи с сервером или неверный адрес (' + (e && e.name ? e.name : 'ошибка') + ')' };
+    });
+  }
+
+  function setSendStatus(attempt, total, t0) {
+    var el = document.getElementById('sendstatus');
+    if (!el) return;
+    var sec = Math.round((Date.now() - t0) / 1000);
+    el.textContent = 'Попытка ' + attempt + ' из ' + total + ', прошло ' + sec + ' с' +
+      (sec >= 20 ? '. Связь медленная, ждём ответ сервера.' : '');
+  }
+
+  async function sendWithRetry(payload) {
+    var t0 = Date.now();
+    var delays = [0, 3000, 7000];
+    var attempt = 1;
+    var tick = setInterval(function () { setSendStatus(attempt, delays.length, t0); }, 1000);
+    try {
+      // Случайная пауза перед первой попыткой: разгружает сервер, если все нажали «Завершить» одновременно
+      await sleep(Math.random() * 3000);
+      var last = { ok: false, info: 'неизвестная ошибка' };
+      for (var i = 0; i < delays.length; i++) {
+        attempt = i + 1; setSendStatus(attempt, delays.length, t0);
+        if (delays[i]) await sleep(delays[i] + Math.random() * 1000);
+        last = await postOnce(payload);
+        if (last.ok) return last;
+      }
+      return last;
+    } finally { clearInterval(tick); }
+  }
+
+  function finish() {
+    var payload = buildPayload();
+    lsSet(LS_PENDING, payload);   // хранится, пока сервер не подтвердит получение
+    go('sending');
+    deliver(payload);
+  }
+
+  async function deliver(payload) {
+    if (!CONFIG.ENDPOINT) {       // демо-режим
+      lsDel(LS_PENDING);
+      window.__demoPayload = payload;
+      return go('done');
+    }
+    var res = await sendWithRetry(payload);
+    if (res.ok) { lsDel(LS_PENDING); go('done'); }
+    else { state.lastError = res.info; save(); go('failed'); }
+  }
+
+  function backupText(payload) {
+    try { return btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); } catch (e) { return ''; }
+  }
+
+  function screenTest() {
+    var out = h('pre', { class: 'muted', style: 'white-space:pre-wrap;word-break:break-word' });
+    function log(t) { out.textContent += t + '\n'; }
+    var btn = h('button', { class: 'btn', onclick: async function () {
+      out.textContent = '';
+      if (!CONFIG.ENDPOINT) { log('1. ENDPOINT не задан в index.html: страница работает в демо-режиме и ничего не отправляет.'); return; }
+      log('1. Адрес задан: ' + CONFIG.ENDPOINT);
+      if (endpointWarning()) log('   ВНИМАНИЕ: ' + endpointWarning());
+      try {
+        var c = new AbortController(); var tm = setTimeout(function () { c.abort(); }, 10000);
+        var r = await fetch(CONFIG.ENDPOINT, { signal: c.signal });
+        var t = await r.text(); clearTimeout(tm);
+        log('2. Проверка адреса (GET), код ' + r.status + ': ' + t.slice(0, 200));
+      } catch (e) { log('2. Адрес не отвечает за 10 секунд или недоступен (' + (e && e.name) + '). Проверьте адрес, доступ «Все» и выданные разрешения.'); return; }
+      var answers = []; for (var i = 0; i < N; i++) answers.push(3);
+      var res = await postOnce({ version: 'test', submissionId: 'test-' + uid(), code: '0-00-ТЕС', group: 0, journalNo: 0,
+        startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), durationSec: 0,
+        anketa: { age: 0, gender: 'x', selfGeometry: 0, selfAlgebra: 0, selfAnalysis: 0 }, answers: answers, pageTimes: [] });
+      log('3. Тестовая запись (POST): ' + (res.ok ? 'УСПЕШНО. В таблице на листе stage1 появилась строка с кодом 0-00-ТЕС, удалите её.' : 'ОШИБКА, ' + res.info));
+    } }, 'Проверить связь');
+    app.append(h('h1', {}, 'Проверка связи'),
+      h('div', { class: 'card' }, h('p', {}, 'Служебная страница для исследователя. Нажмите кнопку и прочитайте результат.'), btn, out));
+  }
+
+  function screenSending() {
+    app.append(h('h1', {}, 'Отправляем ответы…'),
+      h('div', { class: 'card' }, h('p', {}, 'Пожалуйста, не закрывайте страницу. Обычно это занимает несколько секунд.'),
+        h('p', { class: 'muted', id: 'sendstatus' }, 'Подключаемся…')));
+  }
+
+  function codeBlock(code) {
+    return [h('div', { class: 'bigcode' }, code),
+      h('p', {}, 'Сделайте скриншот этого экрана или запишите код: он понадобится на второй встрече.')];
+  }
+
+  function screenDone() {
+    var kids = [
+      h('h1', {}, 'Спасибо!'),
+      h('div', { class: 'card' },
+        h('p', { class: 'ok' }, CONFIG.ENDPOINT ? 'Ответы получены.' : 'Демо-режим: данные никуда не отправлены.'),
+        codeBlock(state.code))
+    ];
+    app.append.apply(app, kids);
+    lsDel(LS_STATE); // начатое прохождение закрыто
+  }
+
+  function screenFailed() {
+    var payload = lsGet(LS_PENDING);
+    var again = h('button', { class: 'btn', onclick: function () { go('sending'); deliver(payload); } }, 'Отправить ещё раз');
+    var txt = h('textarea', { readonly: true }, payload ? backupText(payload) : '');
+    app.append(
+      h('h1', {}, 'Не удалось подтвердить отправку'),
+      h('div', { class: 'card' },
+        h('p', { class: 'bad' }, 'Возможно, пропал интернет. Ваши ответы сохранены в телефоне.'),
+        h('p', {}, 'Нажмите «Отправить ещё раз». Если не получается, покажите экран исследователю.'),
+        h('p', { class: 'muted' }, 'Техническая причина: ' + (state.lastError || 'неизвестно')),
+        endpointWarning() ? h('p', { class: 'bad' }, endpointWarning()) : null,
+        codeBlock(state.code), again,
+        h('details', {}, h('summary', {}, 'Резервная копия ответов'), txt))
+    );
+  }
+
+  function screenPending(payload) {
+    app.append(
+      h('h1', {}, 'Есть неотправленные ответы'),
+      h('div', { class: 'card' },
+        h('p', {}, 'С прошлого раза остались ответы, которые не удалось отправить. Отправим их сейчас.'),
+        h('button', { class: 'btn', onclick: function () { state.code = payload.code; state.submissionId = payload.submissionId; go('sending'); deliver(payload); } }, 'Отправить'),
+        h('button', { class: 'btn secondary', onclick: function () {
+          if (confirm('Удалить сохранённые ответы и начать заново?')) { lsDel(LS_PENDING); lsDel(LS_STATE); location.reload(); }
+        } }, 'Начать заново'))
+    );
+  }
+
+  // для тестов
+  window.__stage1 = { normalizeInitials: normalizeInitials, INITIALS_RE: INITIALS_RE, buildCode: buildCode, N: N, ITEMS: ITEMS };
+
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+</body>
+</html>
