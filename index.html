@@ -581,21 +581,7 @@ window.addEventListener('error', function (e) {
   window.__stage1 = { normalizeInitials: normalizeInitials, INITIALS_RE: INITIALS_RE, buildCode: buildCode, N: N, ITEMS: ITEMS };
 
   window.addEventListener('hashchange', render);
-    // Если телефон показал старую копию страницы из кэша, один раз перезагрузить её с новой версией
-  function selfUpdateCheck() {
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
-    try { if (sessionStorage.getItem('stage1_upd')) return; } catch (e) { return; }
-    fetch(location.pathname + '?cb=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { return r.text(); })
-      .then(function (t) {
-        var m = t.match(/VERSION: '([^']+)'/);
-        if (m && m[1] !== CONFIG.VERSION) {
-          try { sessionStorage.setItem('stage1_upd', '1'); } catch (e) {}
-          location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.hash);
-        }
-      }).catch(function () {});
-  }
-  selfUpdateCheck();
+   
   render();
 })();
 </script>
