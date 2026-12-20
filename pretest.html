@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Часть 2. Вводный тест</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --line: #d9dde6;
+    --accent: #3b5bdb; --accent-text: #ffffff; --sel-bg: #edf1ff; --err: #c92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171f; --card: #1d212c; --text: #e8ebf2; --muted: #9aa3b8; --line: #323849;
+            --accent: #7b93ff; --accent-text: #10131a; --sel-bg: #262c45; --err: #ff8787; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; }
+  h1 { font-size: 1.35rem; margin: 0 0 12px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  input[type=text] { width: 100%; padding: 12px 14px; font-size: 1.05rem; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--bg); color: var(--text); margin: 4px 0 14px; }
+  button { font: inherit; padding: 12px 22px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .err { color: var(--err); margin-top: 10px; min-height: 1.4em; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .25s; }
+  .q { font-size: 1.12rem; margin: 14px 0 18px; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 10px;
+    border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .opt:hover { border-color: var(--accent); }
+  .opt.sel { background: var(--sel-bg); border-color: var(--accent); }
+  .opt input { margin-top: 5px; accent-color: var(--accent); }
+  .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card" id="scrCode">
+    <h1>Часть 2. Вводный тест</h1>
+    <p>Тест состоит из 12 вопросов по трём темам. В каждом вопросе нужно выбрать один вариант ответа.
+       Возвращаться к предыдущим вопросам нельзя. Пожалуйста, отвечайте самостоятельно, без конспектов и интернета:
+       нам важно увидеть ваш реальный уровень.</p>
+    <p class="muted">Если страница закроется, введите тот же код снова, и тест продолжится с того же места.</p>
+    <label for="code">Ваш код участника</label>
+    <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="btnStart">Начать</button>
+    <div class="err" id="errCode"></div>
+  </div>
+
+  <div class="card" id="scrTest" hidden>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="muted" id="counter"></div>
+    <div class="q" id="qtext"></div>
+    <div id="opts"></div>
+    <div class="row"><button id="btnNext" disabled>Далее</button></div>
+    <div class="err" id="errTest"></div>
+  </div>
+
+  <div class="card" id="scrDone" hidden>
+    <h1 id="doneTitle">Спасибо!</h1>
+    <p id="doneText">Вводный тест завершён. Можно закрыть страницу.</p>
+  </div>
+
+</div>
+
+<script>
+var CONFIG = {
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec'
+};
+
+var state = { code: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, busy: false };
+var $ = function (id) { return document.getElementById(id); };
+
+function show(id) { ['scrCode', 'scrTest', 'scrDone'].forEach(function (s) { $(s).hidden = (s !== id); }); window.scrollTo(0, 0); }
+
+// text/plain: «простой» запрос, без предварительной CORS-проверки; Apps Script принимает тело как строку
+async function api(payload) {
+  var lastErr;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      var r = await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                             body: JSON.stringify(payload) });
+      return await r.json();
+    } catch (e) {
+      lastErr = e;
+      await new Promise(function (res) { setTimeout(res, 800 * (attempt + 1)); });
+    }
+  }
+  throw lastErr;
+}
+
+document.addEventListener('visibilitychange', function () { if (document.hidden) state.hidden++; });
+
+$('btnStart').onclick = async function () {
+  var code = $('code').value.trim();
+  $('errCode').textContent = '';
+  if (!code) { $('errCode').textContent = 'Введите код.'; return; }
+  $('btnStart').disabled = true;
+  try {
+    var res = await api({ action: 'pre_start', code: code });
+    if (!res.ok) {
+      $('errCode').textContent = res.error === 'unknown_code'
+        ? 'Такого кода нет в списке. Проверьте, что вы ввели его правильно.'
+        : 'Не удалось начать тест. Попробуйте ещё раз или напишите исследователю.';
+      return;
+    }
+    state.code = code;
+    try { sessionStorage.setItem('s2code', code); } catch (e) {}
+    if (res.status === 'done') {
+      $('doneTitle').textContent = 'Вы уже прошли вводный тест';
+      $('doneText').textContent = 'Повторно проходить его не нужно. Можно закрыть страницу.';
+      show('scrDone'); return;
+    }
+    state.questions = res.questions;
+    state.idx = 0;
+    while (state.idx < state.questions.length && res.answered[state.questions[state.idx].n] !== undefined) state.idx++;
+    if (state.idx >= state.questions.length) { await finish(); return; }
+    show('scrTest'); render();
+  } catch (e) {
+    $('errCode').textContent = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+  } finally {
+    $('btnStart').disabled = false;
+  }
+};
+$('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnStart').click(); });
+
+function render() {
+  var q = state.questions[state.idx], total = state.questions.length;
+  state.choice = null; state.hidden = 0; state.shownAt = Date.now();
+  $('counter').textContent = 'Вопрос ' + (state.idx + 1) + ' из ' + total;
+  $('bar').style.width = (state.idx / total * 100) + '%';
+  $('qtext').textContent = q.text;
+  $('errTest').textContent = '';
+  var box = $('opts'); box.innerHTML = '';
+  q.options.forEach(function (text, j) {
+    var lab = document.createElement('label'); lab.className = 'opt';
+    var inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'o'; inp.value = j;
+    var span = document.createElement('span'); span.textContent = text;
+    inp.onchange = function () {
+      state.choice = j;
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+      lab.classList.add('sel');
+      $('btnNext').disabled = false;
+    };
+    lab.appendChild(inp); lab.appendChild(span); box.appendChild(lab);
+  });
+  $('btnNext').disabled = true;
+  $('btnNext').textContent = (state.idx === total - 1) ? 'Завершить' : 'Далее';
+}
+
+$('btnNext').onclick = async function () {
+  if (state.choice === null || state.busy) return;
+  state.busy = true; $('btnNext').disabled = true; $('errTest').textContent = '';
+  var q = state.questions[state.idx];
+  try {
+    var res = await api({ action: 'pre_answer', code: state.code, n: q.n, choice: state.choice,
+                          ms: Date.now() - state.shownAt, hidden: state.hidden });
+    if (!res.ok) throw new Error(res.error || 'error');
+    state.idx++;
+    if (state.idx >= state.questions.length) await finish(); else render();
+  } catch (e) {
+    $('errTest').textContent = 'Ответ не сохранился (нет связи). Нажмите кнопку ещё раз.';
+    $('btnNext').disabled = false;
+  } finally {
+    state.busy = false;
+  }
+};
+
+async function finish() {
+  try {
+    var res = await api({ action: 'pre_finish', code: state.code });
+    if (!res.ok) throw new Error(res.error || 'error');
+    $('bar').style.width = '100%';
+    show('scrDone');
+  } catch (e) {
+    show('scrTest');
+    $('qtext').textContent = 'Все ответы получены. Осталось завершить тест.'; $('opts').innerHTML = '';
+    $('errTest').textContent = 'Не удалось завершить тест (нет связи). Нажмите «Завершить» ещё раз.';
+    state.idx = state.questions.length - 1;
+    $('btnNext').disabled = false; $('btnNext').textContent = 'Завершить';
+    $('btnNext').onclick = async function () { $('btnNext').disabled = true; await finish(); };
+  }
+}
+
+try { var saved = sessionStorage.getItem('s2code'); if (saved) $('code').value = saved; } catch (e) {}
+</script>
+</body>
+</html>
