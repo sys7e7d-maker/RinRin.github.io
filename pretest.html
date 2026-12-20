@@ -36,6 +36,7 @@
   .opt.sel { background: var(--sel-bg); border-color: var(--accent); }
   .opt input { margin-top: 5px; accent-color: var(--accent); }
   .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  a { color: var(--accent); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -52,6 +53,10 @@
     <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button id="btnStart">Начать</button>
     <div class="err" id="errCode"></div>
+    <div id="part1box" hidden>
+      <p>Если вы не проходили 1 часть, пожалуйста, перейдите по ссылке и пройдите её:</p>
+      <p><a id="part1link" href="#" target="_blank" rel="noopener">Перейти к 1 части</a></p>
+    </div>
   </div>
 
   <div class="card" id="scrTest" hidden>
@@ -73,7 +78,8 @@
 <script>
 var CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
-  ATTEMPTS: 6
+  ATTEMPTS: 6,
+  PART1_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/'   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
 };
 
 var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, answers: {}, busy: false };
@@ -110,15 +116,18 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 $('btnStart').onclick = async function () {
   var code = $('code').value.trim();
-  $('errCode').textContent = '';
+  $('errCode').textContent = ''; $('part1box').hidden = true;
   if (!code) { $('errCode').textContent = 'Введите код.'; return; }
   $('btnStart').disabled = true; $('btnStart').textContent = 'Загрузка…';
   try {
     var res = await api({ action: 'pre_start', code: code });
     if (!res.ok) {
-      $('errCode').textContent = res.error === 'unknown_code'
-        ? 'Такого кода нет в списке. Проверьте, что вы ввели его правильно.'
-        : 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
+      if (res.error === 'unknown_code') {
+        $('errCode').textContent = 'Упс, такого участника нет. Пожалуйста, проверьте правильность кода.';
+        if (CONFIG.PART1_URL) { $('part1link').href = CONFIG.PART1_URL; $('part1box').hidden = false; }
+      } else {
+        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
+      }
       return;
     }
     state.code = code;
