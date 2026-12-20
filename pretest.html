@@ -72,29 +72,39 @@
 
 <script>
 var CONFIG = {
-  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec'
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
+  ATTEMPTS: 6
 };
 
-var state = { code: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, busy: false };
+var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, answers: {}, busy: false };
 var $ = function (id) { return document.getElementById(id); };
-
 function show(id) { ['scrCode', 'scrTest', 'scrDone'].forEach(function (s) { $(s).hidden = (s !== id); }); window.scrollTo(0, 0); }
+function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
 
-// text/plain: «простой» запрос, без предварительной CORS-проверки; Apps Script принимает тело как строку
+// Запрос с повторами и случайной паузой: при большом наплыве Google иногда отвечает ошибкой,
+// повтор через 1–3 секунды обычно проходит. text/plain = «простой» запрос без CORS-предпроверки.
 async function api(payload) {
   var lastErr;
-  for (var attempt = 0; attempt < 3; attempt++) {
+  for (var attempt = 0; attempt < CONFIG.ATTEMPTS; attempt++) {
     try {
       var r = await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                              body: JSON.stringify(payload) });
-      return await r.json();
+      var j = await r.json();
+      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error');
+      return j;
     } catch (e) {
       lastErr = e;
-      await new Promise(function (res) { setTimeout(res, 800 * (attempt + 1)); });
+      await sleep(1000 * (attempt + 1) + Math.random() * 1500);
     }
   }
   throw lastErr;
 }
+
+// прогресс хранится в браузере, пока тест не отправлен
+function progKey() { return 's2prog_' + state.code.trim().toUpperCase(); }
+function saveProg() { try { localStorage.setItem(progKey(), JSON.stringify({ planId: state.planId, answers: state.answers })); } catch (e) {} }
+function loadProg() { try { var p = JSON.parse(localStorage.getItem(progKey())); return (p && p.planId === state.planId) ? p.answers : {}; } catch (e) { return {}; } }
+function clearProg() { try { localStorage.removeItem(progKey()); } catch (e) {} }
 
 document.addEventListener('visibilitychange', function () { if (document.hidden) state.hidden++; });
 
@@ -102,31 +112,31 @@ $('btnStart').onclick = async function () {
   var code = $('code').value.trim();
   $('errCode').textContent = '';
   if (!code) { $('errCode').textContent = 'Введите код.'; return; }
-  $('btnStart').disabled = true;
+  $('btnStart').disabled = true; $('btnStart').textContent = 'Загрузка…';
   try {
     var res = await api({ action: 'pre_start', code: code });
     if (!res.ok) {
       $('errCode').textContent = res.error === 'unknown_code'
         ? 'Такого кода нет в списке. Проверьте, что вы ввели его правильно.'
-        : 'Не удалось начать тест. Попробуйте ещё раз или напишите исследователю.';
+        : 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
       return;
     }
     state.code = code;
-    try { sessionStorage.setItem('s2code', code); } catch (e) {}
     if (res.status === 'done') {
       $('doneTitle').textContent = 'Вы уже прошли вводный тест';
       $('doneText').textContent = 'Повторно проходить его не нужно. Можно закрыть страницу.';
       show('scrDone'); return;
     }
-    state.questions = res.questions;
+    state.planId = res.planId; state.questions = res.questions;
+    state.answers = loadProg();
     state.idx = 0;
-    while (state.idx < state.questions.length && res.answered[state.questions[state.idx].n] !== undefined) state.idx++;
-    if (state.idx >= state.questions.length) { await finish(); return; }
+    while (state.idx < state.questions.length && state.answers[state.questions[state.idx].n] !== undefined) state.idx++;
+    if (state.idx >= state.questions.length) { await submitAll(); return; }
     show('scrTest'); render();
   } catch (e) {
-    $('errCode').textContent = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+    $('errCode').textContent = 'Нет связи с сервером. Проверьте интернет и нажмите «Начать» ещё раз.';
   } finally {
-    $('btnStart').disabled = false;
+    $('btnStart').disabled = false; $('btnStart').textContent = 'Начать';
   }
 };
 $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnStart').click(); });
@@ -155,41 +165,43 @@ function render() {
   $('btnNext').textContent = (state.idx === total - 1) ? 'Завершить' : 'Далее';
 }
 
+// «Далее» больше не обращается к серверу: ответ запоминается в браузере
 $('btnNext').onclick = async function () {
   if (state.choice === null || state.busy) return;
-  state.busy = true; $('btnNext').disabled = true; $('errTest').textContent = '';
   var q = state.questions[state.idx];
+  state.answers[q.n] = { n: q.n, choice: state.choice, ms: Date.now() - state.shownAt, hidden: state.hidden };
+  saveProg();
+  state.idx++;
+  if (state.idx >= state.questions.length) await submitAll(); else render();
+};
+
+async function submitAll() {
+  state.busy = true;
+  show('scrTest');
+  $('qtext').textContent = 'Отправляем ответы…'; $('opts').innerHTML = '';
+  $('btnNext').disabled = true; $('errTest').textContent = '';
+  $('bar').style.width = '100%';
   try {
-    var res = await api({ action: 'pre_answer', code: state.code, n: q.n, choice: state.choice,
-                          ms: Date.now() - state.shownAt, hidden: state.hidden });
-    if (!res.ok) throw new Error(res.error || 'error');
-    state.idx++;
-    if (state.idx >= state.questions.length) await finish(); else render();
+    var list = state.questions.map(function (q) { return state.answers[q.n]; });
+    var res = await api({ action: 'pre_finish', code: state.code, planId: state.planId, answers: list });
+    if (res.ok) { clearProg(); show('scrDone'); return; }
+    if (res.error === 'plan_mismatch') { clearProg(); throw new Error('mismatch'); }
+    throw new Error(res.error || 'error');
   } catch (e) {
-    $('errTest').textContent = 'Ответ не сохранился (нет связи). Нажмите кнопку ещё раз.';
-    $('btnNext').disabled = false;
+    if (e && e.message === 'mismatch') {
+      $('qtext').textContent = 'Тест был обновлён исследователем. Обновите страницу и введите код заново.';
+      $('btnNext').textContent = 'Обновить страницу'; $('btnNext').disabled = false;
+      $('btnNext').onclick = function () { location.reload(); };
+      return;
+    }
+    $('qtext').textContent = 'Все ответы записаны на вашем устройстве. Осталось отправить их.';
+    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются.';
+    $('btnNext').textContent = 'Отправить ещё раз'; $('btnNext').disabled = false;
+    $('btnNext').onclick = function () { $('btnNext').disabled = true; submitAll(); };
   } finally {
     state.busy = false;
   }
-};
-
-async function finish() {
-  try {
-    var res = await api({ action: 'pre_finish', code: state.code });
-    if (!res.ok) throw new Error(res.error || 'error');
-    $('bar').style.width = '100%';
-    show('scrDone');
-  } catch (e) {
-    show('scrTest');
-    $('qtext').textContent = 'Все ответы получены. Осталось завершить тест.'; $('opts').innerHTML = '';
-    $('errTest').textContent = 'Не удалось завершить тест (нет связи). Нажмите «Завершить» ещё раз.';
-    state.idx = state.questions.length - 1;
-    $('btnNext').disabled = false; $('btnNext').textContent = 'Завершить';
-    $('btnNext').onclick = async function () { $('btnNext').disabled = true; await finish(); };
-  }
 }
-
-try { var saved = sessionStorage.getItem('s2code'); if (saved) $('code').value = saved; } catch (e) {}
 </script>
 </body>
 </html>
