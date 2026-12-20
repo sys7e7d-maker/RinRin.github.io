@@ -98,7 +98,7 @@ async function api(payload) {
       var r = await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                              body: JSON.stringify(payload) });
       var j = await r.json();
-      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error');
+      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error: ' + (j.detail || ''));
       return j;
     } catch (e) {
       lastErr = e;
@@ -219,7 +219,7 @@ async function submitAll() {
       return;
     }
     $('qtext').textContent = 'Все ответы записаны на вашем устройстве. Осталось отправить их.';
-    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются.';
+    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются. [' + (e && e.message ? e.message : e) + ']';
     $('btnNext').textContent = 'Отправить ещё раз'; $('btnNext').disabled = false;
     $('btnNext').onclick = function () { $('btnNext').disabled = true; submitAll(); };
   } finally {
