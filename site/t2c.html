@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дифференциальные уравнения первого порядка</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d2430;--mut:#667085;--line:#dcdfe4;--acc:#1f6f8b;--card:#f0f2f4}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--fg:#e8ebef;--mut:#9aa3af;--line:#2d343d;--acc:#5ec0de;--card:#1d232a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 "Helvetica Neue",Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 16px 60px}
+h1{font:400 clamp(28px,5vw,40px)/1.2 Georgia,serif;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btns button,#wb{font:inherit;font-size:15px;padding:6px 14px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.btns button[aria-pressed=true]{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.sl{display:flex;flex-wrap:wrap;gap:10px 24px;margin:8px 0 14px;align-items:center}
+.sl label{display:flex;gap:10px;align-items:center;font-size:15px}
+input[type=range]{width:min(260px,55vw);accent-color:var(--acc)}
+canvas{width:100%;max-width:620px;aspect-ratio:1/1;display:block;border-radius:6px}
+.stage{background:var(--card);border-left:4px solid var(--acc);padding:12px 16px;margin-top:12px;max-width:620px}
+.grad{height:10px;border-radius:5px;background:linear-gradient(90deg,rgb(55,60,150),rgb(80,165,205),rgb(250,215,130));max-width:320px;margin:8px 0 2px}
+.leg{display:flex;justify-content:space-between;max-width:320px;font-size:13px;color:var(--mut)}
+.small{color:var(--mut);font-size:15px;margin-top:10px}
+</style></head><body><main>
+<h1>Река и лист: дифференциальное уравнение</h1>
+<p><b>Что это.</b> Дифференциальное уравнение первого порядка y′ = f(x, y) задаёт правило: в каждой точке карты сказано, куда здесь сносит течение. Решение — путь, который проплывёт по такой реке брошенный в воду лист. Его след и есть график решения. Такие уравнения описывают рост популяций, остывание, распад, заряд конденсатора: везде, где известно, как быстро величина меняется, а нужно узнать, какой она будет потом.</p>
+<p><b>Как читать картину.</b> Река течёт слева направо. По вертикали отложена величина y. Цвет воды показывает, куда здесь сносит: тёплый песочный — вверх, тёмно-синий — вниз, голубой — течение ровное. Белые штрихи — струйки воды, они плывут по тем же траекториям, что и лист. Нужное решение выбирает точка, куда вы бросили лист.</p>
+<div class="btns" id="eqs"><button data-eq="a">y′ = x</button><button data-eq="b">y′ = y</button><button data-eq="c">y′ = y(1 − y)</button></div>
+<div class="sl">
+<label>Начальное значение y(0) <input id="y0" type="range" min="-2" max="2" step="0.1" value="0.5"></label>
+<label>Пройти по решению <input id="xc" type="range" min="0" max="3" step="0.05" value="1.5"></label>
+<button id="wb">Остановить воду</button>
+</div>
+<canvas id="c" role="img" aria-label="Река с течением, лист и его след"></canvas>
+<div class="grad" aria-hidden="true"></div><div class="leg"><span>сносит вниз</span><span>ровно</span><span>сносит вверх</span></div>
+<div class="stage" id="say"></div>
+<p class="small" id="cap"></p>
+
+<script>
+const $=s=>document.querySelector(s);
+const EQ={
+ a:{f:(x,y)=>x,sol:(x,y0)=>y0+x*x/2,eq:[],t:"Здесь течение зависит только от места вдоль реки: слева оно сносит вниз, справа вверх, посередине ровное. Брошенный лист описывает дугу."},
+ b:{f:(x,y)=>y,sol:(x,y0)=>y0*Math.exp(x),eq:[0],t:"Чем выше лист, тем сильнее его сносит вверх, и он уносится всё быстрее. Белая линия посередине — стрежень: если бросить лист точно на неё, его не снесёт никуда."},
+ c:{f:(x,y)=>y*(1-y),sol:(x,y0)=>{if(Math.abs(y0)<1e-9)return 0;const D=1-y0+y0*Math.exp(x);return D>1e-9?y0*Math.exp(x)/D:NaN},eq:[0,1],t:"Две белые линии — места, где течение ровное. Между ними лист сносит вверх, но у верхней линии течение затихает, и он остаётся рядом с ней. Если бросить его выше верхней линии, его будет сносить вниз к ней. Ниже нижней линии лист уносит вниз, пока он не пропадёт из виду."}};
+const st={eq:"b",y0:.5,xc:1.5},N=100,ok=v=>isFinite(v)&&Math.abs(v)<50;
+const NEU=[80,165,205],DOWN=[55,60,150],UP=[250,215,130],mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+let bg,run=!matchMedia("(prefers-reduced-motion: reduce)").matches,dirty=true,last=0;
+const P=Array.from({length:300},()=>({x:0,y:0}));const spawn=(p,any)=>{p.x=any?-3+6*Math.random():-3;p.y=-3+6*Math.random()};P.forEach(p=>spawn(p,true));
+function prep(){const f=EQ[st.eq].f;bg=document.createElement("canvas");bg.width=bg.height=N;const g=bg.getContext("2d"),im=g.createImageData(N,N);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=-3+6*i/(N-1),y=3-6*j/(N-1),t=Math.max(-1,Math.min(1,f(x,y)/3)),c=t<0?mix(NEU,DOWN,-t):mix(NEU,UP,t),sh=(.8+.2*(1-Math.abs(y)/3))*(1-.1*Math.abs(t)),o=(j*N+i)*4;
+  im.data[o]=c[0]*sh;im.data[o+1]=c[1]*sh;im.data[o+2]=c[2]*sh;im.data[o+3]=255}
+ g.putImageData(im,0,0);dirty=true}
+function xEnd(){const E=EQ[st.eq];let x=0;while(x<3&&ok(E.sol(x+.01,st.y0)))x+=.01;return Math.min(3,x)}
+function halo(g,t,x,y,a){g.font="bold 14px sans-serif";g.textAlign=a;g.lineWidth=4;g.strokeStyle="rgba(0,0,0,.6)";g.strokeText(t,x,y);g.fillStyle="#fff";g.fillText(t,x,y)}
+function draw(){
+ const cv=$("#c"),W=Math.round(cv.getBoundingClientRect().width),d=devicePixelRatio||1,cw=Math.round(W*d);if(cv.width!==cw)cv.width=cv.height=cw;
+ const g=cv.getContext("2d");g.setTransform(cw/W,0,0,cw/W,0,0);g.imageSmoothingEnabled=true;g.drawImage(bg,0,0,W,W);
+ const E=EQ[st.eq],X=x=>(x+3)/6*W,Y=y=>(3-y)/6*W;
+ g.lineCap="round";g.setLineDash([8,6]);g.strokeStyle="rgba(255,255,255,.85)";g.lineWidth=2;E.eq.forEach(v=>{g.beginPath();g.moveTo(0,Y(v));g.lineTo(W,Y(v));g.stroke()});g.setLineDash([]);
+ g.strokeStyle="rgba(255,255,255,.7)";g.lineWidth=1.8;g.beginPath();
+ P.forEach(p=>{const s=E.f(p.x,p.y),n=Math.hypot(1,s),k=.3/n;g.moveTo(X(p.x),Y(p.y));g.lineTo(X(p.x-k),Y(p.y-k*s))});g.stroke();
+ const xc=Math.min(st.xc,xEnd()),yc=E.sol(xc,st.y0);
+ g.strokeStyle="rgba(255,255,255,.92)";g.lineWidth=5;g.beginPath();for(let x=0;x<=xc+1e-9;x+=.02){const y=E.sol(x,st.y0);x?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y))}g.stroke();
+ g.lineWidth=3;g.beginPath();g.arc(X(0),Y(st.y0),8,0,7);g.stroke();halo(g,"бросили",X(0)+12,Y(st.y0)-12,"left");
+ const s=E.f(xc,yc),px=X(xc),py=Y(yc);g.save();g.translate(px,py);g.rotate(-Math.atan(s));
+ g.fillStyle="#3f9b3f";g.strokeStyle="#1f5f26";g.lineWidth=1.5;g.beginPath();g.moveTo(-16,0);g.quadraticCurveTo(0,-11,16,0);g.quadraticCurveTo(0,11,-16,0);g.fill();g.stroke();
+ g.beginPath();g.moveTo(-16,0);g.lineTo(13,0);g.stroke();g.restore();
+ halo(g,"течение слева направо →",W-10,W-12,"right");
+ E.eq.forEach(v=>halo(g,"ровное течение",10,Y(v)-8,"left"));
+ const w=Math.abs(s)<.05?"здесь течение ровное, лист не сносит никуда":s>0?"сносит вверх"+(s>1.5?" сильно":""):"сносит вниз"+(s<-1.5?" сильно":"");
+ $("#say").innerHTML="Лист проплыл вдоль реки до отметки <b>x = "+(Math.round(xc*100)/100).toString().replace(".",",")+"</b> и сейчас на высоте <b>y = "+(Math.round(yc*100)/100).toString().replace(".",",").replace("-","−")+"</b>. Течение: <b>"+w+"</b>."+(xc<st.xc-.001?" Дальше лист уносит за край: решение уходит в бесконечность.":"");
+ $("#cap").textContent=E.t}
+function step(dt){const E=EQ[st.eq];P.forEach(p=>{const s=E.f(p.x,p.y),n=Math.hypot(1,s);p.x+=dt/n;p.y+=dt*s/n;if(p.x>3||Math.abs(p.y)>3)spawn(p,false)})}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;if(run){step(dt*1.1);draw()}else if(dirty)draw();dirty=false;requestAnimationFrame(loop)}
+function upd(){document.querySelectorAll("#eqs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.eq===st.eq));dirty=true}
+document.querySelectorAll("#eqs button").forEach(b=>b.onclick=()=>{st.eq=b.dataset.eq;P.forEach(p=>spawn(p,true));prep();upd()});
+$("#y0").oninput=e=>{st.y0=+e.target.value;dirty=true};$("#xc").oninput=e=>{st.xc=+e.target.value;dirty=true};
+$("#wb").onclick=()=>{run=!run;$("#wb").textContent=run?"Остановить воду":"Пустить воду";dirty=true};if(!run)$("#wb").textContent="Пустить воду";
+addEventListener("resize",()=>{dirty=true});prep();upd();requestAnimationFrame(loop);
+</script></main></body></html>

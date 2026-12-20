@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Линейный оператор</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d2430;--mut:#667085;--line:#dcdfe4;--acc:#1f6f8b;--card:#f0f2f4}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--fg:#e8ebef;--mut:#9aa3af;--line:#2d343d;--acc:#5ec0de;--card:#1d232a}}
+body{margin:0;background:var(--bg);color:var(--fg);font:19px/1.75 Georgia,"Times New Roman",serif}
+main{max-width:700px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.2;font-weight:400;margin:0 0 8px}
+h2{font-size:23px;font-weight:400;margin:44px 0 10px;padding-top:10px;border-top:1px solid var(--line)}
+p{margin:0 0 16px}
+.lead{color:var(--mut);font-size:21px}
+.f{background:var(--card);border-left:3px solid var(--acc);padding:10px 16px;margin:18px 0;font-size:20px;overflow-x:auto}
+.ctl{background:var(--card);padding:14px 18px;margin:14px 0;font:16px/1.4 "Helvetica Neue",Arial,sans-serif;position:sticky;top:0;z-index:2;border-bottom:2px solid var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.btns button{font:inherit;padding:6px 14px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.btns button[aria-pressed=true]{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.ctl label{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:5px 0}
+input[type=range]{width:min(260px,60vw);accent-color:var(--acc)}
+table{border-collapse:collapse;width:100%;font:15px "Helvetica Neue",Arial,sans-serif;margin:16px 0;display:block;overflow-x:auto}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+.sum{border:1px solid var(--acc);padding:6px 20px;margin-top:44px}
+</style></head><body><main>
+<h1>Линейный оператор</h1>
+<p class="lead">Что это за правило, почему оно полностью определяется двумя векторами и где с ним сталкиваются на практике.</p>
+
+<h2>1. Что такое оператор</h2>
+<p>Вектор на плоскости — это пара чисел (x; y), например точка на экране телефона. Оператор — это правило, которое каждому вектору ставит в соответствие другой вектор. Поворот картинки, её растяжение, отражение в зеркале — всё это операторы: берут точку (x; y) и выдают новую точку.</p>
+<p>Не всякое такое правило называют линейным. Линейным оператор A становится, когда он выполняет два условия.</p>
+
+<h2>2. Два условия линейности</h2>
+<p>Первое условие: образ суммы равен сумме образов. Если сложить два вектора и применить оператор, получится то же, что и при сложении результатов по отдельности. Второе условие: умножение вектора на число можно делать до оператора или после, результат один. В записи:</p>
+<div class="f">A(u + v) = A(u) + A(v)<br>A(k · v) = k · A(v)</div>
+<p>Из этого следует простой факт: нулевой вектор всегда остаётся нулевым. В пересказе по картинке: центр координат не сдвигается, прямые остаются прямыми, а параллельные линии остаются параллельными. Если правило сдвигает центр или искривляет прямые, оно не линейно.</p>
+
+<h2>3. Почему достаточно двух векторов</h2>
+<p>Возьмём два базисных вектора: e₁ = (1; 0) смотрит вправо, e₂ = (0; 1) смотрит вверх. Любой вектор раскладывается по ним: (x; y) = x · e₁ + y · e₂. Тогда по линейности:</p>
+<div class="f">A(x; y) = x · A(e₁) + y · A(e₂)</div>
+<p>Значит, чтобы знать оператор целиком, достаточно узнать, во что он превращает e₁ и e₂. Их образы записывают столбцами в таблицу из четырёх чисел. Эта таблица называется матрицей оператора.</p>
+<p>Выберите ниже оператор, подвигайте параметр и вектор v: текст и числа пересчитаются.</p>
+
+<div class="ctl">
+<div class="btns" id="ops"></div>
+<label><span id="plab"></span> <b id="pv"></b><input id="p" type="range"></label>
+<label>Вектор v: x = <b id="vxv">2</b><input id="vx" type="range" min="-3" max="3" step="0.5" value="2"></label>
+<label>Вектор v: y = <b id="vyv">1</b><input id="vy" type="range" min="-3" max="3" step="0.5" value="1"></label>
+</div>
+
+<h2>4. Ваш оператор</h2>
+<div id="s4"></div>
+<h2>5. Как посчитать образ вектора</h2>
+<div id="s5"></div>
+<h2>6. Проверка линейности на числах</h2>
+<div id="s6"></div><table id="tbl"></table>
+<h2>7. Что ещё говорит матрица</h2>
+<div id="s7"></div>
+
+<h2>8. Где это применяется</h2>
+<p>В фоторедакторе и в галерее телефона поворот снимка, масштаб жестом двух пальцев и зеркальное отражение — это операторы, применённые к каждому пикселю. В видеоиграх положение камеры и вид всей сцены пересчитывают такими же матрицами десятки раз за секунду. Рука робота на заводе — это цепочка поворотов, и положение схвата вычисляют, перемножая матрицы. В физике и строительстве деформацию балки или стены описывают операторами: так считают, как здание ведёт себя при землетрясении.</p>
+<p>В анализе данных облако точек проецируют на главное направление, оставляя самое важное: проекция — тоже линейный оператор. В нейросетях каждый слой начинается с умножения на матрицу весов, то есть с линейного оператора, а уже потом идёт нелинейная часть. Поисковые системы, рекомендации и перевод опираются на эти же матрицы.</p>
+
+<div class="sum">
+<h2 style="border:0;margin-top:14px">Главное</h2>
+<p>Линейный оператор сохраняет сложение и умножение на число. Поэтому он целиком определяется образами двух векторов e₁ и e₂, а эти образы — столбцы его матрицы. Образ любого вектора получается как x · A(e₁) + y · A(e₂).</p>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const P={
+ rot:{n:"Поворот",lab:"Угол поворота, °",min:-180,max:180,step:1,def:40,A:t=>{const r=t*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[c,-s,s,c]},
+  d:t=>t===0?"Угол равен нулю, поэтому оператор ничего не меняет (тождественный).":"Поворачивает каждый вектор на "+f2(Math.abs(t))+"° "+(t>0?"против":"по")+" часовой стрелки вокруг начала координат. Длины и углы между векторами при этом не меняются."},
+ str:{n:"Растяжение",lab:"Коэффициент растяжения по x",min:.3,max:2.5,step:.05,def:1.6,A:k=>[k,0,0,1],
+  d:k=>"Растягивает всё по горизонтали в "+f2(k)+" раза, а по вертикали ничего не меняет. "+(k<1?"Так как коэффициент меньше единицы, на деле происходит сжатие. ":"")+"Окружность при этом превращается в эллипс."},
+ shr:{n:"Наклон",lab:"Коэффициент наклона",min:-1.5,max:1.5,step:.05,def:.8,A:k=>[1,k,0,1],
+  d:k=>"Сдвигает каждую точку по горизонтали на "+f2(k)+" × её высоту. Нижний край остаётся на месте, верхний съезжает вбок, а прямоугольник превращается в параллелограмм (как буквы в курсиве)."},
+ ref:{n:"Отражение",lab:"Угол зеркальной линии, °",min:0,max:180,step:1,def:30,A:t=>{const r=2*t*Math.PI/180;return[Math.cos(r),Math.sin(r),Math.sin(r),-Math.cos(r)]},
+  d:t=>"Зеркально отражает каждый вектор относительно прямой, проходящей через начало координат под углом "+f2(t)+"° к оси x. Длины сохраняются, а правое и левое меняются местами."},
+ prj:{n:"Проекция (тень)",lab:"Угол линии для тени, °",min:0,max:180,step:1,def:20,A:t=>{const r=t*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[c*c,c*s,c*s,s*s]},
+  d:t=>"Роняет каждый вектор на прямую под углом "+f2(t)+"° к оси x: так выглядит тень, если свет падает перпендикулярно этой прямой. Вся плоскость складывается в одну линию."}};
+const st={p:"rot",t:40,vx:2,vy:1};
+const f2=v=>(Math.round(v*100)/100).toString().replace(".",",").replace("-","−");
+const mat=M=>"первая строка "+vec(M[0],M[1])+", вторая строка "+vec(M[2],M[3]);
+const vec=(x,y)=>"("+f2(x)+" ; "+f2(y)+")";
+const ap=(M,x,y)=>[M[0]*x+M[1]*y,M[2]*x+M[3]*y];
+function eig(a,b,c,d){const tr=a+d,det=a*d-b*c,D=tr*tr/4-det;if(Math.abs(b)<1e-9&&Math.abs(c)<1e-9&&Math.abs(a-d)<1e-9)return"all";if(D<-1e-9)return[];const q=Math.sqrt(Math.max(D,0)),L=[tr/2+q,tr/2-q];if(q<1e-9)L.pop();
+ return L.map(l=>{const v=Math.abs(b)>1e-9?[b,l-a]:Math.abs(c)>1e-9?[l-d,c]:(Math.abs(l-a)<1e-9?[1,0]:[0,1]),n=Math.hypot(...v);return{l,v:[v[0]/n,v[1]/n]}})}
+function render(){
+ const O=P[st.p],M=O.A(st.t),[a,b,c,d]=M,det=a*d-b*c,[wx,wy]=ap(M,st.vx,st.vy);
+ $("#plab").textContent=O.lab+" = ";$("#pv").textContent=f2(st.t);$("#vxv").textContent=f2(st.vx);$("#vyv").textContent=f2(st.vy);
+ document.querySelectorAll("#ops button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===st.p));
+ $("#s4").innerHTML="<p><b>"+O.n+".</b> "+O.d(st.t)+"</p><p>Посмотрим, куда оператор отправляет базисные векторы. Вектор e₁ = (1; 0) превращается в A(e₁) = "+vec(a,c)+". Вектор e₂ = (0; 1) превращается в A(e₂) = "+vec(b,d)+". Записываем их столбцами и получаем матрицу: "+mat(M)+".</p>";
+ $("#s5").innerHTML="<p>Пусть v = "+vec(st.vx,st.vy)+". Это то же самое, что "+f2(st.vx)+" · e₁ + "+f2(st.vy)+" · e₂. По линейности:</p><div class='f'>A(v) = "+f2(st.vx)+" · "+vec(a,c)+" + "+f2(st.vy)+" · "+vec(b,d)+"<br>= "+vec(st.vx*a,st.vx*c)+" + "+vec(st.vy*b,st.vy*d)+" = <b>"+vec(wx,wy)+"</b></div>";
+ const u=[1,1],r=[[ "A(2v)",ap(M,2*st.vx,2*st.vy),"2 · A(v)",[2*wx,2*wy]],["A(−v)",ap(M,-st.vx,-st.vy),"−A(v)",[-wx,-wy]],["A(u + v), u = (1; 1)",ap(M,u[0]+st.vx,u[1]+st.vy),"A(u) + A(v)",[ap(M,1,1)[0]+wx,ap(M,1,1)[1]+wy]]];
+ $("#s6").innerHTML="<p>Проверим оба условия: считаем одну и ту же величину двумя способами (сначала действует оператор, потом операция; и наоборот). Если оператор линейный, пары совпадут. Они действительно совпадают:</p>";
+ $("#tbl").innerHTML="<tr><th>Способ 1</th><th>Результат</th><th>Способ 2</th><th>Результат</th></tr>"+r.map(x=>"<tr><td>"+x[0]+"</td><td>"+vec(...x[1])+"</td><td>"+x[2]+"</td><td>"+vec(...x[3])+"</td></tr>").join("");
+ const E=eig(a,b,c,d),ar=Math.abs(det);
+ let s=[];
+ s.push("<p><b>Площадь.</b> Определитель матрицы равен "+f2(det)+". "+(ar<1e-3?"Это ноль: оператор складывает плоскость в линию, поэтому по результату нельзя восстановить исходный вектор. Такие операторы называют необратимыми.":Math.abs(ar-1)<1e-3?"Модуль равен единице: площади фигур не меняются.":"Модуль показывает, во сколько раз оператор меняет площади: в "+f2(ar)+" раза.")+(det<-1e-3?" Знак минус означает, что оператор ещё и переворачивает ориентацию: правое превращается в левое, как в зеркале.":"")+"</p>");
+ s.push("<p><b>Особые направления.</b> "+(E==="all"?"Оператор не меняет ни одного направления, он просто умножает все векторы на одно число.":E.length?"Есть векторы, направление которых оператор не меняет — он лишь растягивает или сжимает их: "+E.map(e=>"вдоль "+vec(e.v[0],e.v[1])+" вектор умножается на "+f2(e.l)).join("; ")+". Их называют собственными векторами, а число — собственным значением.":"У этого оператора нет ни одного такого направления: каждый ненулевой вектор меняет направление.")+"</p>");
+ $("#s7").innerHTML=s.join("")}
+const sw=$("#ops");Object.keys(P).forEach(k=>{const b=document.createElement("button");b.textContent=P[k].n;b.dataset.p=k;b.onclick=()=>{st.p=k;setP();render()};sw.appendChild(b)});
+function setP(){const O=P[st.p],e=$("#p");e.min=O.min;e.max=O.max;e.step=O.step;e.value=st.t=O.def}
+$("#p").oninput=e=>{st.t=+e.target.value;render()};$("#vx").oninput=e=>{st.vx=+e.target.value;render()};$("#vy").oninput=e=>{st.vy=+e.target.value;render()};
+setP();render();
+</script></main></body></html>
