@@ -71,6 +71,7 @@
   <div class="card" id="scrDone" hidden>
     <h1 id="doneTitle">Спасибо!</h1>
     <p id="doneText">Вводный тест завершён. Можно закрыть страницу.</p>
+    <p id="nextBox" hidden><a id="nextLink" href="#">Открыть материал для изучения</a></p>
   </div>
 
 </div>
@@ -79,7 +80,8 @@
 var CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
   ATTEMPTS: 6,
-  PART1_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/'   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
+  PART1_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/',   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
+  MATERIALS_DIR: 'site/'   // папка с девятью страницами-объяснениями (рядом с этим файлом в репозитории)
 };
 
 var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, answers: {}, busy: false };
@@ -104,6 +106,23 @@ async function api(payload) {
     }
   }
   throw lastErr;
+}
+
+// переход на материал для изучения, который подобрал сервер (res.next.file)
+function goNext(res, already) {
+  var f = res && res.next && res.next.file;
+  if (!f) {
+    $('doneTitle').textContent = already ? 'Вы уже прошли вводный тест' : 'Спасибо!';
+    $('doneText').textContent = already ? 'Повторно проходить его не нужно. Можно закрыть страницу.'
+      : 'Вводный тест завершён. Материал для изучения пока не подобран: сообщите об этом исследователю, и вам пришлют ссылку.';
+    show('scrDone'); return;
+  }
+  var url = CONFIG.MATERIALS_DIR + f;
+  $('doneTitle').textContent = already ? 'Вы уже прошли вводный тест' : 'Спасибо! Тест завершён';
+  $('doneText').textContent = 'Сейчас откроется материал для изучения. Если этого не произошло, нажмите на ссылку ниже.';
+  $('nextLink').href = url; $('nextBox').hidden = false;
+  show('scrDone');
+  setTimeout(function () { location.href = url; }, 2000);
 }
 
 // прогресс хранится в браузере, пока тест не отправлен
@@ -131,11 +150,7 @@ $('btnStart').onclick = async function () {
       return;
     }
     state.code = code;
-    if (res.status === 'done') {
-      $('doneTitle').textContent = 'Вы уже прошли вводный тест';
-      $('doneText').textContent = 'Повторно проходить его не нужно. Можно закрыть страницу.';
-      show('scrDone'); return;
-    }
+    if (res.status === 'done') { goNext(res, true); return; }
     state.planId = res.planId; state.questions = res.questions;
     state.answers = loadProg();
     state.idx = 0;
@@ -193,7 +208,7 @@ async function submitAll() {
   try {
     var list = state.questions.map(function (q) { return state.answers[q.n]; });
     var res = await api({ action: 'pre_finish', code: state.code, planId: state.planId, answers: list });
-    if (res.ok) { clearProg(); show('scrDone'); return; }
+    if (res.ok) { clearProg(); goNext(res, false); return; }
     if (res.error === 'plan_mismatch') { clearProg(); throw new Error('mismatch'); }
     throw new Error(res.error || 'error');
   } catch (e) {
