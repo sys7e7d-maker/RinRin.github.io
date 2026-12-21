@@ -155,7 +155,7 @@ $('btnStart').onclick = async function () {
         $('errCode').textContent = 'Не нашли ваш вводный тест. Проверьте код. Если вы ещё не проходили вводный тест, сначала пройдите его.';
         if (CONFIG.PRETEST_URL) { $('pretestLink').href = CONFIG.PRETEST_URL; $('pretestBox').hidden = false; }
       } else {
-        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
+        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю. [' + (res.error || '?') + (res.detail ? ': ' + res.detail : '') + ']';
       }
       return;
     }
