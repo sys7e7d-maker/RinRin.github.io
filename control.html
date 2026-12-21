@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Часть 2. Контрольный тест</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --line: #d9dde6;
+    --accent: #3b5bdb; --accent-text: #ffffff; --sel-bg: #edf1ff; --err: #c92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171f; --card: #1d212c; --text: #e8ebf2; --muted: #9aa3b8; --line: #323849;
+            --accent: #7b93ff; --accent-text: #10131a; --sel-bg: #262c45; --err: #ff8787; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; }
+  h1 { font-size: 1.35rem; margin: 0 0 12px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  input[type=text] { width: 100%; padding: 12px 14px; font-size: 1.05rem; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--bg); color: var(--text); margin: 4px 0 14px; }
+  button { font: inherit; padding: 12px 22px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .err { color: var(--err); margin-top: 10px; min-height: 1.4em; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .25s; }
+  .q { font-size: 1.12rem; margin: 14px 0 18px; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 10px;
+    border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .opt:hover { border-color: var(--accent); }
+  .opt.sel { background: var(--sel-bg); border-color: var(--accent); }
+  .opt input { margin-top: 5px; accent-color: var(--accent); }
+  .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  a { color: var(--accent); }
+  [hidden] { display: none !important; }
+
+  .scale { display: flex; gap: 8px; margin: 8px 0 4px; }
+  .scale label { flex: 1; text-align: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 0; cursor: pointer; }
+  .scale label.sel { background: var(--sel-bg); border-color: var(--accent); font-weight: 600; }
+  .scale input { display: none; }
+  .ends { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); margin-bottom: 18px; }
+  .res h2 { font-size: 1.1rem; margin: 22px 0 8px; }
+  .res .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .res .lead { border-color: var(--accent); background: var(--sel-bg); }
+  .res .tag { display: inline-block; font-size: .8rem; padding: 1px 8px; border-radius: 10px; background: var(--accent); color: var(--accent-text); margin-left: 6px; }
+  textarea { width: 100%; min-height: 90px; padding: 10px 12px; font: inherit; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--bg); color: var(--text); margin: 6px 0 14px; resize: vertical; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card" id="scrCode">
+    <h1>Часть 2. Контрольный тест</h1>
+    <p>Тест состоит из 10 вопросов по теме, которую вы только что изучили. После него будут два коротких вопроса
+       о том, как вам материал. В каждом вопросе нужно выбрать один вариант ответа. Возвращаться к предыдущим вопросам нельзя.
+       Пожалуйста, отвечайте самостоятельно, без конспектов и интернета.</p>
+    <p class="muted">Если страница закроется, введите тот же код снова, и тест продолжится с того же места.</p>
+    <label for="code">Ваш код участника</label>
+    <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="btnStart">Начать</button>
+    <div class="err" id="errCode"></div>
+    <div id="pretestBox" hidden>
+      <p>Если вы ещё не проходили вводный тест, сначала пройдите его:</p>
+      <p><a id="pretestLink" href="#" target="_blank" rel="noopener">Перейти к вводному тесту</a></p>
+    </div>
+  </div>
+
+  <div class="card" id="scrTest" hidden>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="muted" id="counter"></div>
+    <div class="q" id="qtext"></div>
+    <div id="opts"></div>
+    <div class="row"><button id="btnNext" disabled>Далее</button></div>
+    <div class="err" id="errTest"></div>
+  </div>
+
+  <div class="card" id="scrFb" hidden>
+    <h1>Два вопроса о материале</h1>
+    <p>Это не оценка вас, а оценка материала: нам важно знать, насколько он вам помог.</p>
+    <p><b>1. Насколько материал помог вам лучше понять тему?</b></p>
+    <div class="scale" id="sHelp"></div>
+    <div class="ends"><span>совсем не помог</span><span>очень помог</span></div>
+    <p><b>2. Насколько всё в материале было понятно?</b></p>
+    <div class="scale" id="sClear"></div>
+    <div class="ends"><span>почти ничего не понял(а)</span><span>всё было понятно</span></div>
+    <label for="comment">Что было непонятно или что стоит улучшить? (необязательно)</label>
+    <textarea id="comment" maxlength="1000"></textarea>
+    <div class="row"><button id="btnSend" disabled>Отправить</button></div>
+    <div class="err" id="errFb"></div>
+  </div>
+
+  <div class="card" id="scrDone" hidden>
+    <h1 id="doneTitle">Спасибо!</h1>
+    <p id="doneText">Вы завершили эту часть исследования. Можно закрыть страницу.</p>
+    <div id="resultBox" hidden></div>
+  </div>
+
+</div>
+
+<script>
+var CONFIG = {
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
+  ATTEMPTS: 6,
+  PRETEST_URL: ''   // <- адрес страницы вводного теста (pretest.html на GitHub)
+};
+
+var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0,
+              answers: {}, fb: { help: 0, clear: 0 }, busy: false };
+var $ = function (id) { return document.getElementById(id); };
+function show(id) { ['scrCode', 'scrTest', 'scrFb', 'scrDone'].forEach(function (s) { $(s).hidden = (s !== id); }); window.scrollTo(0, 0); }
+function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+
+async function api(payload) {
+  var lastErr;
+  for (var attempt = 0; attempt < CONFIG.ATTEMPTS; attempt++) {
+    try {
+      var r = await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                             body: JSON.stringify(payload) });
+      var j = await r.json();
+      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error');
+      return j;
+    } catch (e) {
+      lastErr = e;
+      await sleep(1000 * (attempt + 1) + Math.random() * 1500);
+    }
+  }
+  throw lastErr;
+}
+
+function progKey() { return 's2ctl_' + state.code.trim().toUpperCase(); }
+function saveProg() { try { localStorage.setItem(progKey(), JSON.stringify({ planId: state.planId, answers: state.answers, fb: state.fb })); } catch (e) {} }
+function loadProg() {
+  try { var p = JSON.parse(localStorage.getItem(progKey())); if (p && p.planId === state.planId) return p; } catch (e) {}
+  return { answers: {}, fb: { help: 0, clear: 0 } };
+}
+function clearProg() { try { localStorage.removeItem(progKey()); } catch (e) {} }
+
+document.addEventListener('visibilitychange', function () { if (document.hidden) state.hidden++; });
+
+$('btnStart').onclick = async function () {
+  var code = $('code').value.trim();
+  $('errCode').textContent = ''; $('pretestBox').hidden = true;
+  if (!code) { $('errCode').textContent = 'Введите код.'; return; }
+  $('btnStart').disabled = true; $('btnStart').textContent = 'Загрузка…';
+  try {
+    var res = await api({ action: 'pre_ctl_start', code: code });
+    if (!res.ok) {
+      if (res.error === 'no_pretest') {
+        $('errCode').textContent = 'Не нашли ваш вводный тест. Проверьте код. Если вы ещё не проходили вводный тест, сначала пройдите его.';
+        if (CONFIG.PRETEST_URL) { $('pretestLink').href = CONFIG.PRETEST_URL; $('pretestBox').hidden = false; }
+      } else {
+        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
+      }
+      return;
+    }
+    state.code = code;
+    if (res.status === 'done') {
+      $('doneTitle').textContent = 'Вы уже прошли контрольный тест';
+      $('doneText').textContent = 'Повторно проходить его не нужно. Спасибо за участие!';
+      show('scrDone'); return;
+    }
+    state.planId = res.planId; state.questions = res.questions;
+    var p = loadProg(); state.answers = p.answers || {}; state.fb = p.fb || { help: 0, clear: 0 };
+    state.idx = 0;
+    while (state.idx < state.questions.length && state.answers[state.questions[state.idx].n] !== undefined) state.idx++;
+    if (state.idx >= state.questions.length) { showFeedback(); return; }
+    show('scrTest'); render();
+  } catch (e) {
+    $('errCode').textContent = 'Нет связи с сервером. Проверьте интернет и нажмите «Начать» ещё раз.';
+  } finally {
+    $('btnStart').disabled = false; $('btnStart').textContent = 'Начать';
+  }
+};
+$('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnStart').click(); });
+
+function render() {
+  var q = state.questions[state.idx], total = state.questions.length;
+  state.choice = null; state.hidden = 0; state.shownAt = Date.now();
+  $('counter').textContent = 'Вопрос ' + (state.idx + 1) + ' из ' + total;
+  $('bar').style.width = (state.idx / total * 100) + '%';
+  $('qtext').textContent = q.text;
+  $('errTest').textContent = '';
+  var box = $('opts'); box.innerHTML = '';
+  q.options.forEach(function (text, j) {
+    var lab = document.createElement('label'); lab.className = 'opt';
+    var inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'o'; inp.value = j;
+    var span = document.createElement('span'); span.textContent = text;
+    inp.onchange = function () {
+      state.choice = j;
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+      lab.classList.add('sel');
+      $('btnNext').disabled = false;
+    };
+    lab.appendChild(inp); lab.appendChild(span); box.appendChild(lab);
+  });
+  $('btnNext').disabled = true;
+  $('btnNext').textContent = 'Далее';
+}
+
+$('btnNext').onclick = function () {
+  if (state.choice === null) return;
+  var q = state.questions[state.idx];
+  state.answers[q.n] = { n: q.n, choice: state.choice, ms: Date.now() - state.shownAt, hidden: state.hidden };
+  saveProg();
+  state.idx++;
+  if (state.idx >= state.questions.length) showFeedback(); else render();
+};
+
+// ---- обратная связь ----
+function buildScale(boxId, key) {
+  var box = $(boxId); box.innerHTML = '';
+  for (var v = 1; v <= 5; v++) (function (v) {
+    var lab = document.createElement('label');
+    var inp = document.createElement('input'); inp.type = 'radio'; inp.name = key; inp.value = v;
+    if (state.fb[key] === v) lab.className = 'sel';
+    inp.onchange = function () {
+      state.fb[key] = v; saveProg();
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+      lab.classList.add('sel'); updateSend();
+    };
+    lab.appendChild(inp); lab.appendChild(document.createTextNode(String(v))); box.appendChild(lab);
+  })(v);
+}
+function updateSend() { $('btnSend').disabled = !(state.fb.help >= 1 && state.fb.clear >= 1); }
+function showFeedback() {
+  buildScale('sHelp', 'help'); buildScale('sClear', 'clear'); updateSend();
+  $('errFb').textContent = '';
+  show('scrFb');
+}
+$('btnSend').onclick = async function () {
+  if (state.busy) return;
+  state.busy = true; $('btnSend').disabled = true; $('errFb').textContent = '';
+  try {
+    var list = state.questions.map(function (q) { return state.answers[q.n]; });
+    var res = await api({ action: 'pre_ctl_finish', code: state.code, planId: state.planId, answers: list,
+                          feedback: { help: state.fb.help, clear: state.fb.clear, comment: $('comment').value } });
+    if (res.ok) { clearProg(); showResult(res.result); return; }
+    if (res.error === 'plan_mismatch') {
+      clearProg();
+      $('errFb').textContent = 'Тест был обновлён исследователем. Обновите страницу и введите код заново.';
+      return;
+    }
+    throw new Error(res.error || 'error');
+  } catch (e) {
+    $('errFb').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите «Отправить» ещё раз: ответы не потеряются.';
+    updateSend();
+  } finally {
+    state.busy = false;
+  }
+};
+
+
+// ---- итоговый экран: результат обучения и профиль стиля ----
+var GENERAL = 'Когнитивный стиль — это привычный для человека способ воспринимать информацию и работать с ней. ' +
+  'Одни люди легко мыслят яркими образами предметов, другие — схемами и пространственными отношениями, третьи — словами и рассуждениями. ' +
+  'Это не способности и не оценка «лучше или хуже»: разные стили удобны в разных задачах, и у многих людей выражено сразу несколько.';
+var STYLE_INFO = {
+  'объектный': 'Объектный. Склонность представлять информацию в виде ярких, подробных образов конкретных предметов: их цвета, формы, фактуры. ' +
+               'Таким людям обычно удобны наглядные картинки и реальные примеры.',
+  'пространственный': 'Пространственный. Склонность мыслить схемами и отношениями между элементами: положением, направлением, структурой, ' +
+               'мысленно поворачивая и преобразуя объекты. Таким людям обычно удобны чертежи, графики и диаграммы.',
+  'вербальный': 'Вербальный. Склонность опираться на слова и рассуждения: читать, проговаривать, формулировать объяснения и описывать идеи текстом. ' +
+               'Таким людям обычно удобны связные объяснения, определения и пошаговые пояснения.'
+};
+var LEVEL_TEXT = { higher: 'выражен сильнее, чем у большинства участников исследования',
+                   average: 'на уровне большинства участников исследования',
+                   lower: 'выражен слабее, чем у большинства участников исследования' };
+var TREND_TEXT = { higher: 'Результат по этим понятиям выше, чем во вводном тесте.',
+                   same: 'Результат по этим понятиям такой же, как во вводном тесте.',
+                   lower: 'Результат по этим понятиям ниже, чем во вводном тесте.',
+                   ceiling: 'Вы и так хорошо знали эту тему, поэтому оценить прирост по этим вопросам нельзя.' };
+
+function el(tag, text, cls, parent) {
+  var e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function showResult(r) {
+  show('scrDone');
+  var box = $('resultBox'); box.innerHTML = '';
+  if (!r) { return; }
+  box.className = 'res'; box.hidden = false;
+
+  el('h2', 'Ваш результат', null, box);
+  var b = el('div', null, 'box', box);
+  el('p', 'Тема: ' + r.topicName + '.', null, b);
+  el('p', 'Вводный тест (те же понятия): ' + r.pre + ' из ' + r.nEntry + '. Контрольный тест: ' + r.post + ' из ' + r.nEntry +
+          ' (формулировки вопросов были другие).', null, b);
+  el('p', TREND_TEXT[r.trend] || '', null, b);
+  el('p', 'Всего верных ответов в контрольном тесте: ' + r.total + ' из ' + r.totalMax + '.', null, b);
+  el('p', 'В каждом тесте мало вопросов, поэтому цифры дают лишь ориентир.', 'muted', b);
+
+  el('h2', 'О когнитивных стилях', null, box);
+  el('p', GENERAL, null, box);
+  var leading = (r.style && r.style.leading) || [];
+  Object.keys(STYLE_INFO).forEach(function (k) {
+    var isLead = leading.indexOf(k) >= 0;
+    var d = el('div', null, 'box' + (isLead ? ' lead' : ''), box);
+    var p = el('p', STYLE_INFO[k], null, d);
+    if (isLead) el('span', 'ваш ведущий', 'tag', p);
+    if (r.style && r.style.levels && r.style.levels[k]) {
+      el('p', 'У вас этот стиль ' + LEVEL_TEXT[r.style.levels[k]] + '.', 'muted', d);
+    }
+  });
+
+  if (r.style) {
+    el('h2', 'Ваш профиль', null, box);
+    var t = leading.length > 1
+      ? 'Ваши ведущие стили: ' + leading.join(' и ') + ' (смешанный профиль).'
+      : 'Ваш ведущий стиль: ' + leading[0] + '.';
+    el('p', t, null, box);
+    el('p', 'Профиль показывает, что у вас выражено сильнее по сравнению с другими участниками исследования. ' +
+            'Это склонности, а не способности, и они могут меняться.', 'muted', box);
+  }
+  if (r.resourceStyle) {
+    el('p', 'Материал, который вам показали, был в формате «' + r.resourceStyle + '». Разным участникам показывали разные форматы, ' +
+            'чтобы сравнить, какие помогают лучше.', 'muted', box);
+  }
+}
+
+try {
+  var q = new URLSearchParams(location.search).get('c');
+  var saved = q || sessionStorage.getItem('s2ctlcode');
+  if (saved) $('code').value = saved;
+} catch (e) {}
+</script>
+</body>
+</html>
