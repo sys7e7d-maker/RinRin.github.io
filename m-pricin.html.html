@@ -22,6 +22,7 @@ canvas{width:100%;max-width:620px;aspect-ratio:1/1;display:block;border-radius:6
 .grad{height:10px;border-radius:5px;background:linear-gradient(90deg,rgb(55,60,150),rgb(80,165,205),rgb(250,215,130));max-width:320px;margin:8px 0 2px}
 .leg{display:flex;justify-content:space-between;max-width:320px;font-size:13px;color:var(--mut)}
 .small{color:var(--mut);font-size:15px;margin-top:10px}
+ .go{font:inherit;font-weight:600;font-size:17px;padding:14px 26px;background:var(--acc);color:var(--bg);border:0;border-radius:8px;cursor:pointer;margin:36px 0 20px}
 </style></head><body><main>
 <h1>Река и лист: дифференциальное уравнение</h1>
 <p><b>Что это.</b> Дифференциальное уравнение первого порядка y′ = f(x, y) задаёт правило: в каждой точке карты сказано, куда здесь сносит течение. Решение — путь, который проплывёт по такой реке брошенный в воду лист. Его след и есть график решения. Такие уравнения описывают рост популяций, остывание, распад, заряд конденсатора: везде, где известно, как быстро величина меняется, а нужно узнать, какой она будет потом.</p>
@@ -36,8 +37,14 @@ canvas{width:100%;max-width:620px;aspect-ratio:1/1;display:block;border-radius:6
 <div class="grad" aria-hidden="true"></div><div class="leg"><span>сносит вниз</span><span>ровно</span><span>сносит вверх</span></div>
 <div class="stage" id="say"></div>
 <p class="small" id="cap"></p>
-
+<div style="text-align:center"><button class="go" id="toControl">Перейти к контрольному тесту</button></div>
 <script>
+ const CONFIG = {
+  TOPIC: 'DE',              // DE, TS или LO
+  STYLE: 'пространственный',       // вербальный / объектный / пространственный
+  CONTROL_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/control.html',   // реальный адрес контроля
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec'
+};
 const $=s=>document.querySelector(s);
 const EQ={
  a:{f:(x,y)=>x,sol:(x,y0)=>y0+x*x/2,eq:[],t:"Здесь течение зависит только от места вдоль реки: слева оно сносит вниз, справа вверх, посередине ровное. Брошенный лист описывает дугу."},
@@ -78,4 +85,29 @@ document.querySelectorAll("#eqs button").forEach(b=>b.onclick=()=>{st.eq=b.datas
 $("#y0").oninput=e=>{st.y0=+e.target.value;dirty=true};$("#xc").oninput=e=>{st.xc=+e.target.value;dirty=true};
 $("#wb").onclick=()=>{run=!run;$("#wb").textContent=run?"Остановить воду":"Пустить воду";dirty=true};if(!run)$("#wb").textContent="Пустить воду";
 addEventListener("resize",()=>{dirty=true});prep();upd();requestAnimationFrame(loop);
+(function () {
+  const CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+  const PAGE = CONFIG.TOPIC + '|' + CONFIG.STYLE;
+  let active = 0, maxScroll = 0, lastAct = Date.now(), opens = 1;
+  try { const k = 'expopens_' + CODE; opens = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, opens); } catch (e) {}
+  ['scroll', 'click', 'touchstart', 'touchmove', 'mousemove', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 15000) active++; }, 1000);
+  addEventListener('scroll', () => {
+    const p = Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100);
+    if (p > maxScroll) maxScroll = Math.min(100, p);
+  }, { passive: true });
+  async function send() {
+    if (!CODE) return;
+    try { await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true,
+      body: JSON.stringify({ action: 'pre_exp_log', code: CODE, page: PAGE, activeSec: active, scroll: maxScroll, opens: opens }) }); } catch (e) {}
+  }
+  setTimeout(send, 30000); setInterval(send, 60000);
+  addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+  document.getElementById('toControl').onclick = async () => {
+    await send();
+    const u = new URL(CONFIG.CONTROL_URL, location.href);
+    if (CODE) u.searchParams.set('c', CODE);
+    location.href = u.toString();
+  };
+})();
 </script></main></body></html>
