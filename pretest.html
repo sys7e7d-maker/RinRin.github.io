@@ -90,7 +90,9 @@ var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt
 var $ = function (id) { return document.getElementById(id); };
 function show(id) { ['scrCode', 'scrTest', 'scrDone'].forEach(function (s) { $(s).hidden = (s !== id); }); window.scrollTo(0, 0); }
 function showDone(next) {
-  if (next && next.topicName) {
+  if (next && next.error) {
+    $('doneText').textContent = 'Вводный тест сохранён, но тему выдать не удалось. Напишите исследователю и пришлите этот текст: ' + next.error;
+  } else if (next && next.topicName) {
     $('nextTopic').textContent = next.topicName;
     if (next.url) { $('nextLink').href = next.url; $('nextBox').hidden = false; }
     else { $('doneText').textContent = 'Вводный тест завершён. Ваша тема: ' + next.topicName + '. Ссылку на материал вам сообщит исследователь.'; }
