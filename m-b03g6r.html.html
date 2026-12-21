@@ -54,4 +54,39 @@ p{margin:0 0 16px}
 <h2 style="border:0;margin-top:14px">Главное</h2>
 <p>Многочлен Тейлора приближает функцию возле точки a, потому что совпадает с ней по значению и по нескольким производным. Его коэффициенты вычисляются по формуле cₖ = f⁽ᵏ⁾(a) / k!. Вдали от точки приближение портится, а граница, за которой ряд вообще перестаёт работать, называется радиусом сходимости.</p>
 </div>
+  <div style="text-align:center"><button id="toControl" style="font:inherit;font-weight:600;font-size:17px;padding:14px 26px;background:#3b5bdb;color:#fff;border:0;border-radius:8px;cursor:pointer;margin:36px 0 20px">Перейти к контрольному тесту</button></div>
+
+<script>
+const CONFIG = {
+  TOPIC: 'LO',              // DE, TS или LO
+  STYLE: 'вербальный',      // вербальный / объектный / пространственный (именно этой страницы)
+  CONTROL_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/control.html',
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec'
+};
+(function () {
+  const CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+  const PAGE = CONFIG.TOPIC + '|' + CONFIG.STYLE;
+  let active = 0, maxScroll = 0, lastAct = Date.now(), opens = 1;
+  try { const k = 'expopens_' + CODE; opens = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, opens); } catch (e) {}
+  ['scroll', 'click', 'touchstart', 'touchmove', 'mousemove', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 90000) active++; }, 1000);
+  addEventListener('scroll', () => {
+    const p = Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100);
+    if (p > maxScroll) maxScroll = Math.min(100, p);
+  }, { passive: true });
+  async function send() {
+    if (!CODE) return;
+    try { await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true,
+      body: JSON.stringify({ action: 'pre_exp_log', code: CODE, page: PAGE, activeSec: active, scroll: maxScroll, opens: opens }) }); } catch (e) {}
+  }
+  setTimeout(send, 30000); setInterval(send, 60000);
+  addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+  document.getElementById('toControl').onclick = async () => {
+    await send();
+    const u = new URL(CONFIG.CONTROL_URL, location.href);
+    if (CODE) u.searchParams.set('c', CODE);
+    location.href = u.toString();
+  };
+})();
+</script>
 </main></body></html>
