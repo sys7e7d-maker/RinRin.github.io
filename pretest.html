@@ -54,7 +54,7 @@
     <button id="btnStart">Начать</button>
     <div class="err" id="errCode"></div>
     <div id="part1box" hidden>
-      <p>Если вы не проходили 1 часть, пожалуйста, перейдите по ссылке и пройдите её:</p>
+      <p id="part1text">Если вы не проходили 1 часть, пожалуйста, перейдите по ссылке и пройдите её:</p>
       <p><a id="part1link" href="#" target="_blank" rel="noopener">Перейти к 1 части</a></p>
     </div>
   </div>
@@ -70,8 +70,11 @@
 
   <div class="card" id="scrDone" hidden>
     <h1 id="doneTitle">Спасибо!</h1>
-    <p id="doneText">Вводный тест завершён. Можно закрыть страницу.</p>
-    <p id="nextBox" hidden><a id="nextLink" href="#">Открыть материал для изучения</a></p>
+    <p id="doneText">Вводный тест завершён.</p>
+    <div id="nextBox" hidden>
+      <p>Ваша тема: <b id="nextTopic"></b>. Теперь изучите материал по этой теме и затем пройдите контрольный тест.</p>
+      <p><a id="nextLink" href="#" target="_blank" rel="noopener">Перейти к материалу</a></p>
+    </div>
   </div>
 
 </div>
@@ -80,13 +83,22 @@
 var CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
   ATTEMPTS: 6,
-  PART1_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/',   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
-  MATERIALS_DIR: 'site/'   // папка с девятью страницами-объяснениями (рядом с этим файлом в репозитории)
+  PART1_URL: ''   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
 };
 
 var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, answers: {}, busy: false };
 var $ = function (id) { return document.getElementById(id); };
 function show(id) { ['scrCode', 'scrTest', 'scrDone'].forEach(function (s) { $(s).hidden = (s !== id); }); window.scrollTo(0, 0); }
+function showDone(next) {
+  if (next && next.topicName) {
+    $('nextTopic').textContent = next.topicName;
+    if (next.url) { $('nextLink').href = next.url; $('nextBox').hidden = false; }
+    else { $('doneText').textContent = 'Вводный тест завершён. Ваша тема: ' + next.topicName + '. Ссылку на материал вам сообщит исследователь.'; }
+  } else {
+    $('doneText').textContent = 'Вводный тест завершён. Ссылку на материал вам сообщит исследователь.';
+  }
+  show('scrDone');
+}
 function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
 
 // Запрос с повторами и случайной паузой: при большом наплыве Google иногда отвечает ошибкой,
@@ -98,7 +110,7 @@ async function api(payload) {
       var r = await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                              body: JSON.stringify(payload) });
       var j = await r.json();
-      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error: ' + (j.detail || ''));
+      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error');
       return j;
     } catch (e) {
       lastErr = e;
@@ -106,23 +118,6 @@ async function api(payload) {
     }
   }
   throw lastErr;
-}
-
-// переход на материал для изучения, который подобрал сервер (res.next.file)
-function goNext(res, already) {
-  var f = res && res.next && res.next.file;
-  if (!f) {
-    $('doneTitle').textContent = already ? 'Вы уже прошли вводный тест' : 'Спасибо!';
-    $('doneText').textContent = already ? 'Повторно проходить его не нужно. Можно закрыть страницу.'
-      : 'Вводный тест завершён. Материал для изучения пока не подобран: сообщите об этом исследователю, и вам пришлют ссылку.';
-    show('scrDone'); return;
-  }
-  var url = CONFIG.MATERIALS_DIR + f;
-  $('doneTitle').textContent = already ? 'Вы уже прошли вводный тест' : 'Спасибо! Тест завершён';
-  $('doneText').textContent = 'Сейчас откроется материал для изучения. Если этого не произошло, нажмите на ссылку ниже.';
-  $('nextLink').href = url; $('nextBox').hidden = false;
-  show('scrDone');
-  setTimeout(function () { location.href = url; }, 2000);
 }
 
 // прогресс хранится в браузере, пока тест не отправлен
@@ -143,6 +138,11 @@ $('btnStart').onclick = async function () {
     if (!res.ok) {
       if (res.error === 'unknown_code') {
         $('errCode').textContent = 'Упс, такого участника нет. Пожалуйста, проверьте правильность кода.';
+        $('part1text').textContent = 'Если вы не проходили 1 часть, пожалуйста, перейдите по ссылке и пройдите её:';
+        if (CONFIG.PART1_URL) { $('part1link').href = CONFIG.PART1_URL; $('part1box').hidden = false; }
+      } else if (res.error === 'no_profile') {
+        $('errCode').textContent = 'По вашим ответам в 1 части пока не получилось определить профиль.';
+        $('part1text').textContent = 'Пожалуйста, пройдите 1 часть ещё раз, внимательно отвечая на все вопросы, а затем вернитесь сюда с тем же кодом:';
         if (CONFIG.PART1_URL) { $('part1link').href = CONFIG.PART1_URL; $('part1box').hidden = false; }
       } else {
         $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
@@ -150,7 +150,11 @@ $('btnStart').onclick = async function () {
       return;
     }
     state.code = code;
-    if (res.status === 'done') { goNext(res, true); return; }
+    if (res.status === 'done') {
+      $('doneTitle').textContent = 'Вы уже прошли вводный тест';
+      $('doneText').textContent = 'Повторно проходить его не нужно.';
+      showDone(res.next); return;
+    }
     state.planId = res.planId; state.questions = res.questions;
     state.answers = loadProg();
     state.idx = 0;
@@ -207,9 +211,8 @@ async function submitAll() {
   $('bar').style.width = '100%';
   try {
     var list = state.questions.map(function (q) { return state.answers[q.n]; });
-    window.lastSent = list.map(function (x) { return x ? x.n + ':' + x.choice : 'нет'; }).join(' ');
     var res = await api({ action: 'pre_finish', code: state.code, planId: state.planId, answers: list });
-    if (res.ok) { clearProg(); goNext(res, false); return; }
+    if (res.ok) { clearProg(); showDone(res.next); return; }
     if (res.error === 'plan_mismatch') { clearProg(); throw new Error('mismatch'); }
     throw new Error(res.error || 'error');
   } catch (e) {
@@ -220,7 +223,7 @@ async function submitAll() {
       return;
     }
     $('qtext').textContent = 'Все ответы записаны на вашем устройстве. Осталось отправить их.';
-    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются. [' + (e && e.message ? e.message : e) + '] отправлено: ' + (window.lastSent || '-');
+    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются.';
     $('btnNext').textContent = 'Отправить ещё раз'; $('btnNext').disabled = false;
     $('btnNext').onclick = function () { $('btnNext').disabled = true; submitAll(); };
   } finally {
