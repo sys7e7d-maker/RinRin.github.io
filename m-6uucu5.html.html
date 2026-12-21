@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Линейный оператор</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d2430;--mut:#667085;--line:#dcdfe4;--acc:#1f6f8b;--card:#f0f2f4}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--fg:#e8ebef;--mut:#9aa3af;--line:#2d343d;--acc:#5ec0de;--card:#1d232a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 "Helvetica Neue",Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 16px 60px}
+h1{font:400 clamp(28px,5vw,40px)/1.2 Georgia,serif;margin:0 0 8px}
+h2{font:400 22px Georgia,serif;margin:30px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btns button{font:inherit;font-size:15px;padding:7px 14px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.btns button[aria-pressed=true]{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.sl{display:flex;flex-wrap:wrap;gap:10px 24px;margin:8px 0 14px;align-items:center}
+.sl label{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px}
+input[type=range]{width:min(300px,60vw);accent-color:var(--acc)}
+canvas{width:100%;max-width:620px;aspect-ratio:1/1;display:block;background:var(--card);border-radius:6px}
+.stage{background:var(--card);border-left:4px solid var(--acc);padding:12px 16px;margin-top:12px;max-width:620px}
+.use{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}
+.use div{border:1px solid var(--line);border-radius:6px;padding:10px 14px;font-size:15px}
+.use b{display:block;margin-bottom:2px}
+.use.more div{background:var(--card);border:0}
+details{margin-top:18px;max-width:70ch;font-size:15px}summary{cursor:pointer;color:var(--acc)}
+</style></head><body><main>
+<h1>Линейный оператор: где он работает в жизни</h1>
+<p><b>Что это.</b> Линейный оператор — правило, которое каждую точку плоскости переносит в новую так, что центр остаётся на месте, прямые остаются прямыми, а параллельные линии параллельными. Такие правила скрыты внутри многих привычных действий: когда вы поворачиваете фото, растягиваете видео, включаете курсив или смотрите на своё отражение в камере телефона.</p>
+<p><b>Как читать картину.</b> Перед вами фотография: дом, дерево, солнце и надпись. Выберите жизненную ситуацию и подвигайте параметр. Красная булавка в центре фото никуда не уезжает, а белые нити показывают, что прямые линии остаются прямыми. Светлый контур — исходное фото.</p>
+<div class="btns" id="ops"></div>
+<div class="sl">
+<label><span id="plab"></span> <b id="pv"></b><input id="p" type="range"></label>
+<label><input type="checkbox" id="gh" checked> Исходное фото</label>
+<label><input type="checkbox" id="gr" checked> Нити</label>
+</div>
+<canvas id="c" role="img" aria-label="Фотография, преобразованная оператором"></canvas>
+<div class="stage" id="say"></div>
+
+<h2 id="uh"></h2>
+<div class="use" id="use"></div>
+
+<details><summary>Как это записывается математически</summary>
+<p id="math" style="margin-top:8px"></p>
+<p>Оператор можно описать матрицей из четырёх чисел. Её столбцы — это то, куда оператор отправляет два базисных вектора: вправо (1; 0) и вверх (0; 1). Образ любой другой точки получается из них сложением. Определитель матрицы показывает, во сколько раз меняется площадь.</p></details>
+
+<h2>Ещё вокруг нас</h2>
+<div class="use more">
+<div><b>Жесты двумя пальцами</b>Масштаб и поворот карты в телефоне пересчитывают положение каждого пикселя оператором.</div>
+<div><b>Видеоигры</b>Положение камеры и вид всей сцены пересчитываются матрицами десятки раз в секунду.</div>
+<div><b>Томограф</b>Собирает «тени» тела под разными углами, а компьютер по ним восстанавливает снимок.</div>
+<div><b>Нейросети</b>Каждый слой начинается с умножения на матрицу весов: это линейный оператор.</div>
+<div><b>Строительство</b>Деформацию стены или балки описывают операторами, и так считают нагрузку при землетрясении.</div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),col=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const f2=v=>(Math.round(v*100)/100).toString().replace(".",",").replace("-","−");
+const P={
+ rot:{b:"Повернуть фото",lab:"Угол поворота, °",min:-180,max:180,step:1,def:40,A:t=>{const r=t*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[c,-s,s,c]},
+  h:"Поворот: фото, экран и рука робота",
+  say:t=>t===0?"Угол равен нулю: фото на месте.":"Фото повернулось на "+f2(Math.abs(t))+"° "+(t>0?"против":"по")+" часовой стрелки. Каждая точка прошла по дуге вокруг булавки, а размеры и форма остались прежними.",
+  u:[["Фоторедактор и галерея телефона","Когда вы выравниваете завалившийся горизонт, программа поворачивает каждый пиксель на заданный угол."],["Гироскоп и дополненная реальность","Телефон записывает свой наклон как поворот, и картинка в AR поворачивается вместе с ним."],["Робот-манипулятор","Каждый шарнир руки — это поворот, а положение схвата получают, последовательно применяя повороты."],["Видеоигры","Камера повернулась на 40°, и вся сцена перестраивается тем же оператором."]]},
+ str:{b:"Растянуть видео 4:3 → 16:9",lab:"Коэффициент растяжения по x",min:.3,max:2.5,step:.05,def:1.6,A:k=>[k,0,0,1],
+  h:"Растяжение: видео, окна и деформация",
+  say:k=>k>1?"Фото растянуто по ширине в "+f2(k)+" раза: солнце из круглого стало овальным, дом — шире, чем в жизни. Так выглядит старое видео, растянутое на широкий экран.":"Фото сжато по ширине (коэффициент "+f2(k)+"): всё стало уже, а солнце вытянулось вверх.",
+  u:[["Телевизор и видеоплеер","Видео формата 4:3, растянутое на широкий экран 16:9, — растяжение по ширине с коэффициентом около 1,33."],["Окна и интерфейсы","Когда вы тянете угол окна, содержимое масштабируется отдельно по каждой оси."],["Чертежи и CAD","Деталь можно растянуть вдоль одной оси, не трогая другие размеры."],["Физика материалов","Пружина или резиновый жгут растягиваются вдоль одной оси: так задают одноосную деформацию."]]},
+ shr:{b:"Курсив",lab:"Коэффициент наклона",min:-1.5,max:1.5,step:.05,def:.8,A:k=>[1,k,0,1],
+  h:"Наклон: курсив, сканер и землетрясение",
+  say:k=>"Низ фото стоит на месте, а верх съехал вбок на "+f2(Math.abs(k))+" своей высоты. Надпись «ПРИВЕТ» стала похожа на курсив, а прямоугольник превратился в параллелограмм. Площадь не изменилась.",
+  u:[["Текстовые редакторы","Если у шрифта нет курсива, программа наклоняет обычные буквы, сдвигая верх каждой вбок."],["Приложения-сканеры","Если документ снят под углом, программа выправляет наклон и перспективу, сдвигая точки обратным оператором."],["Строительство","При землетрясении этажи здания смещаются относительно друг друга: это сдвиговая деформация."],["Колода карт","Если подвинуть верхние карты вбок, колода «наклонится», а её высота и объём не изменятся."]]},
+ ref:{b:"Селфи-зеркало",lab:"Угол зеркальной линии, °",min:0,max:180,step:1,def:30,A:t=>{const r=2*t*Math.PI/180;return[Math.cos(r),Math.sin(r),Math.sin(r),-Math.cos(r)]},
+  h:"Зеркало: селфи, симметрия и CAD",
+  say:t=>"Фото зеркально отражено относительно линии под углом "+f2(t)+"° к горизонтали. Надпись читается наоборот — как на экране фронтальной камеры. Размеры те же, но «лево» и «право» поменялись.",
+  u:[["Фронтальная камера","В режиме предпросмотра телефон показывает зеркальную картинку, а в сохранённом снимке буквы читаются правильно."],["Проектирование деталей","В CAD-программах половину детали рисуют, а вторую получают зеркальным отражением."],["Игры и кино","Отражение в воде или в зеркале в сцене строится зеркальной копией объектов."],["Орнаменты и дизайн","Симметричные узоры получают, отражая одну часть по линии симметрии."]]},
+ prj:{b:"Тень на стене",lab:"Угол линии для тени, °",min:0,max:180,step:1,def:20,A:t=>{const r=t*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[c*c,c*s,c*s,s*s]},
+  h:"Проекция: тень, чертёж и томография",
+  say:t=>"Фото «упало» на линию под углом "+f2(t)+"°: осталась только тень — отрезок. Картинка пропала, и по тени фото уже не восстановить: оператор необратим, площадь равна нулю.",
+  u:[["Тень от предмета","Свет сверху превращает объёмный предмет в плоскую тень: потеряна высота, сохранена ширина."],["Инженерный чертёж","«Вид сверху» и «вид спереди» — проекции детали на плоскость."],["Томография","Томограф собирает проекции тела под разными углами, а компьютер восстанавливает по ним снимок."],["Анализ данных","Облако точек проецируют на главное направление: остаётся самое важное, детали теряются."]]}};
+const st={p:"rot",t:40};
+function drawScene(g,al){g.save();g.scale(.8,.8);g.globalAlpha=al;
+ g.fillStyle="#bfe3f5";g.fillRect(-3,-2.4,6,4.8);g.fillStyle="#7bbf6a";g.fillRect(-3,-2.4,6,1.2);
+ g.fillStyle="#e8c07d";g.fillRect(-2,-1.2,2.4,1.7);g.fillStyle="#c0392b";g.beginPath();g.moveTo(-2.3,.5);g.lineTo(.7,.5);g.lineTo(-.8,1.6);g.closePath();g.fill();
+ g.fillStyle="#7a4b2a";g.fillRect(-1.1,-1.2,.6,1);g.fillStyle="#ffffff";g.fillRect(-1.85,-.4,.5,.45);g.fillRect(-.3,-.4,.5,.45);
+ g.fillStyle="#7a4b2a";g.fillRect(1.75,-1.2,.3,.8);g.fillStyle="#2e8b57";g.beginPath();g.arc(1.9,.1,.6,0,7);g.fill();
+ g.fillStyle="#ffd23f";g.beginPath();g.arc(1.9,1.55,.45,0,7);g.fill();
+ g.save();g.translate(-2.85,1.9);g.scale(.01,-.01);g.font="bold 50px sans-serif";g.fillStyle="#1d2430";g.fillText("ПРИВЕТ",0,0);g.restore();
+ g.strokeStyle="#fff";g.lineWidth=.14;g.strokeRect(-3,-2.4,6,4.8);g.restore()}
+function grid(g){g.save();g.scale(.8,.8);g.strokeStyle="rgba(255,255,255,.8)";g.lineWidth=.035;g.beginPath();for(let i=-3;i<=3;i++){g.moveTo(i,-2.4);g.lineTo(i,2.4)}for(let j=-2;j<=2;j++){g.moveTo(-3,j);g.lineTo(3,j)}g.stroke();g.restore()}
+function draw(){
+ const cv=$("#c"),W=cv.getBoundingClientRect().width,d=devicePixelRatio||1,cw=Math.round(W*d);cv.width=cv.height=cw;const g=cv.getContext("2d"),k=cw/W,s=W/11;
+ const[a,b,c,dd]=P[st.p].A(st.t),det=a*dd-b*c,base=()=>{g.setTransform(k,0,0,k,0,0);g.beginPath();g.rect(0,0,W,W);g.clip()};
+ g.save();base();
+ if($("#gh").checked){g.save();g.translate(W/2,W/2);g.scale(s,-s);g.globalAlpha=1;g.strokeStyle=col("--mut");g.lineWidth=.04;g.setLineDash([.15,.12]);g.strokeRect(-2.4,-1.92,4.8,3.84);g.restore()}
+ if(Math.abs(det)<.02){
+  const c1=[a,c],c2=[b,dd],dv=Math.hypot(...c1)>=Math.hypot(...c2)?c1:c2,
+   pts=[[-2.4,-1.92],[2.4,-1.92],[2.4,1.92],[-2.4,1.92]].map(p=>[a*p[0]+b*p[1],c*p[0]+dd*p[1]]).sort((p,q)=>(p[0]*dv[0]+p[1]*dv[1])-(q[0]*dv[0]+q[1]*dv[1])),L=pts[0],H=pts[3];
+  g.strokeStyle="rgba(20,20,30,.85)";g.lineWidth=9;g.lineCap="round";g.beginPath();g.moveTo(W/2+s*L[0],W/2-s*L[1]);g.lineTo(W/2+s*H[0],W/2-s*H[1]);g.stroke()}
+ else{g.translate(W/2,W/2);g.transform(s*a,-s*c,s*b,-s*dd,0,0);drawScene(g,1);if($("#gr").checked)grid(g)}
+ g.restore();
+ g.save();base();g.fillStyle="#e11d48";g.strokeStyle="#fff";g.lineWidth=2.5;g.beginPath();g.arc(W/2,W/2,7,0,7);g.fill();g.stroke();g.restore();
+ const ar=Math.abs(det);
+ $("#say").innerHTML=P[st.p].say(st.t)+(ar>.02?" Площадь фото изменилась в <b>"+f2(ar)+"</b> раза"+(det<0?" и ориентация перевернулась (лево и право поменялись местами).":"."):"");
+ $("#math").innerHTML="Матрица этого преобразования: первая строка <b>("+f2(a)+" ; "+f2(b)+")</b>, вторая <b>("+f2(c)+" ; "+f2(dd)+")</b>, определитель = <b>"+f2(det)+"</b>."}
+function upd(){const O=P[st.p];$("#plab").textContent=O.lab+" = ";$("#pv").textContent=f2(st.t);document.querySelectorAll("#ops button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===st.p));
+ $("#uh").textContent=O.h;$("#use").innerHTML=O.u.map(x=>"<div><b>"+x[0]+"</b>"+x[1]+"</div>").join("");draw()}
+function setP(){const O=P[st.p],e=$("#p");e.min=O.min;e.max=O.max;e.step=O.step;e.value=st.t=O.def}
+Object.keys(P).forEach(k=>{const b=document.createElement("button");b.textContent=P[k].b;b.dataset.p=k;b.onclick=()=>{st.p=k;setP();upd()};$("#ops").appendChild(b)});
+$("#p").oninput=e=>{st.t=+e.target.value;$("#pv").textContent=f2(st.t);draw()};$("#gh").onchange=draw;$("#gr").onchange=draw;
+addEventListener("resize",draw);setP();upd();
+</script></main></body></html>
