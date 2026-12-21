@@ -207,6 +207,7 @@ async function submitAll() {
   $('bar').style.width = '100%';
   try {
     var list = state.questions.map(function (q) { return state.answers[q.n]; });
+    window.lastSent = list.map(function (x) { return x ? x.n + ':' + x.choice : 'нет'; }).join(' ');
     var res = await api({ action: 'pre_finish', code: state.code, planId: state.planId, answers: list });
     if (res.ok) { clearProg(); goNext(res, false); return; }
     if (res.error === 'plan_mismatch') { clearProg(); throw new Error('mismatch'); }
@@ -219,7 +220,7 @@ async function submitAll() {
       return;
     }
     $('qtext').textContent = 'Все ответы записаны на вашем устройстве. Осталось отправить их.';
-    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются. [' + (e && e.message ? e.message : e) + ']';
+    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются. [' + (e && e.message ? e.message : e) + '] отправлено: ' + (window.lastSent || '-');
     $('btnNext').textContent = 'Отправить ещё раз'; $('btnNext').disabled = false;
     $('btnNext').onclick = function () { $('btnNext').disabled = true; submitAll(); };
   } finally {
