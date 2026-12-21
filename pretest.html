@@ -6,7 +6,244 @@
 <title>Часть 2. Вводный тест</title>
 <style>
   :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; -<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Часть 2. Вводный тест</title>
+<style>
+  :root {
     --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --line: #d9dde6;
+    --accent: #3b5bdb; --accent-text: #ffffff; --sel-bg: #edf1ff; --err: #c92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171f; --card: #1d212c; --text: #e8ebf2; --muted: #9aa3b8; --line: #323849;
+            --accent: #7b93ff; --accent-text: #10131a; --sel-bg: #262c45; --err: #ff8787; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; }
+  h1 { font-size: 1.35rem; margin: 0 0 12px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  input[type=text] { width: 100%; padding: 12px 14px; font-size: 1.05rem; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--bg); color: var(--text); margin: 4px 0 14px; }
+  button { font: inherit; padding: 12px 22px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .err { color: var(--err); margin-top: 10px; min-height: 1.4em; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .25s; }
+  .q { font-size: 1.12rem; margin: 14px 0 18px; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 10px;
+    border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .opt:hover { border-color: var(--accent); }
+  .opt.sel { background: var(--sel-bg); border-color: var(--accent); }
+  .opt input { margin-top: 5px; accent-color: var(--accent); }
+  .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  a { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card" id="scrCode">
+    <h1>Часть 2. Вводный тест</h1>
+    <p>Тест состоит из 12 вопросов по трём темам. В каждом вопросе нужно выбрать один вариант ответа.
+       Возвращаться к предыдущим вопросам нельзя. Пожалуйста, отвечайте самостоятельно, без конспектов и интернета:
+       нам важно увидеть ваш реальный уровень.</p>
+    <p class="muted">Если страница закроется, введите тот же код снова, и тест продолжится с того же места.</p>
+    <label for="code">Ваш код участника</label>
+    <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="btnStart">Начать</button>
+    <div class="err" id="errCode"></div>
+    <div id="part1box" hidden>
+      <p id="part1text">Если вы не проходили 1 часть, пожалуйста, перейдите по ссылке и пройдите её:</p>
+      <p><a id="part1link" href="#" target="_blank" rel="noopener">Перейти к 1 части</a></p>
+    </div>
+  </div>
+
+  <div class="card" id="scrTest" hidden>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="muted" id="counter"></div>
+    <div class="q" id="qtext"></div>
+    <div id="opts"></div>
+    <div class="row"><button id="btnNext" disabled>Далее</button></div>
+    <div class="err" id="errTest"></div>
+  </div>
+
+  <div class="card" id="scrDone" hidden>
+    <h1 id="doneTitle">Спасибо!</h1>
+    <p id="doneText">Вводный тест завершён.</p>
+    <div id="nextBox" hidden>
+      <p>Ваша тема: <b id="nextTopic"></b>. Теперь изучите материал по этой теме и затем пройдите контрольный тест.</p>
+      <p><a id="nextLink" href="#" target="_blank" rel="noopener">Перейти к материалу</a></p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var CONFIG = {
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
+  ATTEMPTS: 6,
+  PART1_URL: ''   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
+};
+
+var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, answers: {}, busy: false };
+var $ = function (id) { return document.getElementById(id); };
+function show(id) { ['scrCode', 'scrTest', 'scrDone'].forEach(function (s) { $(s).hidden = (s !== id); }); window.scrollTo(0, 0); }
+function showDone(next) {
+  if (next && next.error) {
+    $('doneText').textContent = 'Вводный тест сохранён, но тему выдать не удалось. Напишите исследователю и пришлите этот текст: ' + next.error;
+  } else if (next && next.topicName) {
+    $('nextTopic').textContent = next.topicName;
+    if (next.url) { $('nextLink').href = next.url; $('nextBox').hidden = false; }
+    else { $('doneText').textContent = 'Вводный тест завершён. Ваша тема: ' + next.topicName + '. Ссылку на материал вам сообщит исследователь.'; }
+  } else {
+    $('doneText').textContent = 'Вводный тест завершён. Ссылку на материал вам сообщит исследователь.';
+  }
+  show('scrDone');
+}
+function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+
+// Запрос с повторами и случайной паузой: при большом наплыве Google иногда отвечает ошибкой,
+// повтор через 1–3 секунды обычно проходит. text/plain = «простой» запрос без CORS-предпроверки.
+async function api(payload) {
+  var lastErr;
+  for (var attempt = 0; attempt < CONFIG.ATTEMPTS; attempt++) {
+    try {
+      var r = await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                             body: JSON.stringify(payload) });
+      var j = await r.json();
+      if (j && j.ok === false && j.error === 'server_error') throw new Error('server_error');
+      return j;
+    } catch (e) {
+      lastErr = e;
+      await sleep(1000 * (attempt + 1) + Math.random() * 1500);
+    }
+  }
+  throw lastErr;
+}
+
+// прогресс хранится в браузере, пока тест не отправлен
+function progKey() { return 's2prog_' + state.code.trim().toUpperCase(); }
+function saveProg() { try { localStorage.setItem(progKey(), JSON.stringify({ planId: state.planId, answers: state.answers })); } catch (e) {} }
+function loadProg() { try { var p = JSON.parse(localStorage.getItem(progKey())); return (p && p.planId === state.planId) ? p.answers : {}; } catch (e) { return {}; } }
+function clearProg() { try { localStorage.removeItem(progKey()); } catch (e) {} }
+
+document.addEventListener('visibilitychange', function () { if (document.hidden) state.hidden++; });
+
+$('btnStart').onclick = async function () {
+  var code = $('code').value.trim();
+  $('errCode').textContent = ''; $('part1box').hidden = true;
+  if (!code) { $('errCode').textContent = 'Введите код.'; return; }
+  $('btnStart').disabled = true; $('btnStart').textContent = 'Загрузка…';
+  try {
+    var res = await api({ action: 'pre_start', code: code });
+    if (!res.ok) {
+      if (res.error === 'unknown_code') {
+        $('errCode').textContent = 'Упс, такого участника нет. Пожалуйста, проверьте правильность кода.';
+        $('part1text').textContent = 'Если вы не проходили 1 часть, пожалуйста, перейдите по ссылке и пройдите её:';
+        if (CONFIG.PART1_URL) { $('part1link').href = CONFIG.PART1_URL; $('part1box').hidden = false; }
+      } else if (res.error === 'no_profile') {
+        $('errCode').textContent = 'По вашим ответам в 1 части пока не получилось определить профиль.';
+        $('part1text').textContent = 'Пожалуйста, пройдите 1 часть ещё раз, внимательно отвечая на все вопросы, а затем вернитесь сюда с тем же кодом:';
+        if (CONFIG.PART1_URL) { $('part1link').href = CONFIG.PART1_URL; $('part1box').hidden = false; }
+      } else {
+        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю. [' + (res.error || '?') + (res.detail ? ': ' + res.detail : '') + ']';
+      }
+      return;
+    }
+    state.code = code;
+    if (res.status === 'done') {
+      $('doneTitle').textContent = 'Вы уже прошли вводный тест';
+      $('doneText').textContent = 'Повторно проходить его не нужно.';
+      showDone(res.next); return;
+    }
+    state.planId = res.planId; state.questions = res.questions;
+    state.answers = loadProg();
+    state.idx = 0;
+    while (state.idx < state.questions.length && state.answers[state.questions[state.idx].n] !== undefined) state.idx++;
+    if (state.idx >= state.questions.length) { await submitAll(); return; }
+    show('scrTest'); render();
+  } catch (e) {
+    $('errCode').textContent = 'Нет связи с сервером. Проверьте интернет и нажмите «Начать» ещё раз.';
+  } finally {
+    $('btnStart').disabled = false; $('btnStart').textContent = 'Начать';
+  }
+};
+$('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnStart').click(); });
+
+function render() {
+  var q = state.questions[state.idx], total = state.questions.length;
+  state.choice = null; state.hidden = 0; state.shownAt = Date.now();
+  $('counter').textContent = 'Вопрос ' + (state.idx + 1) + ' из ' + total;
+  $('bar').style.width = (state.idx / total * 100) + '%';
+  $('qtext').textContent = q.text;
+  $('errTest').textContent = '';
+  var box = $('opts'); box.innerHTML = '';
+  q.options.forEach(function (text, j) {
+    var lab = document.createElement('label'); lab.className = 'opt';
+    var inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'o'; inp.value = j;
+    var span = document.createElement('span'); span.textContent = text;
+    inp.onchange = function () {
+      state.choice = j;
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+      lab.classList.add('sel');
+      $('btnNext').disabled = false;
+    };
+    lab.appendChild(inp); lab.appendChild(span); box.appendChild(lab);
+  });
+  $('btnNext').disabled = true;
+  $('btnNext').textContent = (state.idx === total - 1) ? 'Завершить' : 'Далее';
+}
+
+// «Далее» больше не обращается к серверу: ответ запоминается в браузере
+$('btnNext').onclick = async function () {
+  if (state.choice === null || state.busy) return;
+  var q = state.questions[state.idx];
+  state.answers[q.n] = { n: q.n, choice: state.choice, ms: Date.now() - state.shownAt, hidden: state.hidden };
+  saveProg();
+  state.idx++;
+  if (state.idx >= state.questions.length) await submitAll(); else render();
+};
+
+async function submitAll() {
+  state.busy = true;
+  show('scrTest');
+  $('qtext').textContent = 'Отправляем ответы…'; $('opts').innerHTML = '';
+  $('btnNext').disabled = true; $('errTest').textContent = '';
+  $('bar').style.width = '100%';
+  try {
+    var list = state.questions.map(function (q) { return state.answers[q.n]; });
+    var res = await api({ action: 'pre_finish', code: state.code, planId: state.planId, answers: list });
+    if (res.ok) { clearProg(); showDone(res.next); return; }
+    if (res.error === 'plan_mismatch') { clearProg(); throw new Error('mismatch'); }
+    throw new Error(res.error || 'error');
+  } catch (e) {
+    if (e && e.message === 'mismatch') {
+      $('qtext').textContent = 'Тест был обновлён исследователем. Обновите страницу и введите код заново.';
+      $('btnNext').textContent = 'Обновить страницу'; $('btnNext').disabled = false;
+      $('btnNext').onclick = function () { location.reload(); };
+      return;
+    }
+    $('qtext').textContent = 'Все ответы записаны на вашем устройстве. Осталось отправить их.';
+    $('errTest').textContent = 'Не удалось отправить (сервер перегружен или нет связи). Нажмите кнопку ещё раз: ответы не потеряются.';
+    $('btnNext').textContent = 'Отправить ещё раз'; $('btnNext').disabled = false;
+    $('btnNext').onclick = function () { $('btnNext').disabled = true; submitAll(); };
+  } finally {
+    state.busy = false;
+  }
+}
+</script>
+</body>
+</html>
+-muted: #6b7385; --line: #d9dde6;
     --accent: #3b5bdb; --accent-text: #ffffff; --sel-bg: #edf1ff; --err: #c92a2a;
   }
   @media (prefers-color-scheme: dark) {
