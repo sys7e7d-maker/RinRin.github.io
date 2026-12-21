@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Линейный оператор</title>
 <style>
+ .go{font:inherit;font-weight:600;font-size:17px;padding:14px 26px;background:var(--acc);color:var(--bg);border:0;border-radius:8px;cursor:pointer;margin:36px 0 20px}
 :root{--bg:#fbfaf7;--fg:#1d2430;--mut:#667085;--line:#dcdfe4;--acc:#1f6f8b;--card:#f0f2f4}
 @media (prefers-color-scheme:dark){:root{--bg:#14181d;--fg:#e8ebef;--mut:#9aa3af;--line:#2d343d;--acc:#5ec0de;--card:#1d232a}}
 *{box-sizing:border-box}
@@ -53,8 +54,14 @@ details{margin-top:18px;max-width:70ch;font-size:15px}summary{cursor:pointer;col
 <div><b>Нейросети</b>Каждый слой начинается с умножения на матрицу весов: это линейный оператор.</div>
 <div><b>Строительство</b>Деформацию стены или балки описывают операторами, и так считают нагрузку при землетрясении.</div>
 </div>
-
+<div style="text-align:center"><button class="go" id="toControl">Перейти к контрольному тесту</button></div>
 <script>
+ const CONFIG = {
+  TOPIC: 'LO',              // DE, TS или LO
+  STYLE: 'пространственный',       // вербальный / объектный / пространственный
+  CONTROL_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/control.html',   // реальный адрес контроля
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec'
+};
 const $=s=>document.querySelector(s),col=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const f2=v=>(Math.round(v*100)/100).toString().replace(".",",").replace("-","−");
 const P={
@@ -109,4 +116,35 @@ function setP(){const O=P[st.p],e=$("#p");e.min=O.min;e.max=O.max;e.step=O.step;
 Object.keys(P).forEach(k=>{const b=document.createElement("button");b.textContent=P[k].b;b.dataset.p=k;b.onclick=()=>{st.p=k;setP();upd()};$("#ops").appendChild(b)});
 $("#p").oninput=e=>{st.t=+e.target.value;$("#pv").textContent=f2(st.t);draw()};$("#gh").onchange=draw;$("#gr").onchange=draw;
 addEventListener("resize",draw);setP();upd();
+ (function () {
+  const CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+  const PAGE = CONFIG.TOPIC + '|' + CONFIG.STYLE;
+  let active = 0, maxScroll = 0, lastAct = Date.now(), opens = 1;
+  try { const k = 'expopens_' + CODE; opens = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, opens); } catch (e) {}
+  ['scroll', 'click', 'touchstart', 'touchmove', 'mousemove', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 15000) active++; }, 1000);
+  addEventListener('scroll', () => {
+    const p = Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100);
+    if (p > maxScroll) maxScroll = Math.min(100, p);
+  }, { passive: true });
+  async function send() {
+    if (!CODE) return;
+    try { await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true,
+      body: JSON.stringify({ action: 'pre_exp_log', code: CODE, page: PAGE, activeSec: active, scroll: maxScroll, opens: opens }) }); } catch (e) {}
+  }
+  setTimeout(send, 30000); setInterval(send, 60000);
+  addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+  document.getElementById('toControl').onclick = async () => {
+    await send();
+    const u = new URL(CONFIG.CONTROL_URL, location.href);
+    if (CODE) u.searchParams.set('c', CODE);
+    location.href = u.toString();
+  };
+})();
+
+ (function () {
+  const c = new URLSearchParams(location.search).get('c');
+  const f = document.getElementById('code');
+  if (c && f) f.value = c;
+})();
 </script></main></body></html>
