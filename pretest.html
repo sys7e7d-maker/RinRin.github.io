@@ -147,7 +147,7 @@ $('btnStart').onclick = async function () {
         $('part1text').textContent = 'Пожалуйста, пройдите 1 часть ещё раз, внимательно отвечая на все вопросы, а затем вернитесь сюда с тем же кодом:';
         if (CONFIG.PART1_URL) { $('part1link').href = CONFIG.PART1_URL; $('part1box').hidden = false; }
       } else {
-        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю.';
+        $('errCode').textContent = 'Не удалось начать тест. Попробуйте ещё раз через минуту или напишите исследователю. [' + (res.error || '?') + (res.detail ? ': ' + res.detail : '') + ']';
       }
       return;
     }
