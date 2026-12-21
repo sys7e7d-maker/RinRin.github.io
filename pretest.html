@@ -73,7 +73,7 @@
     <p id="doneText">Вводный тест завершён.</p>
     <div id="nextBox" hidden>
       <p>Ваша тема: <b id="nextTopic"></b>. Теперь изучите материал по этой теме и затем пройдите контрольный тест.</p>
-      <p><a id="nextLink" href="#">Перейти к материалу</a></p>
+      <p><a id="nextLink" href="#" target="_blank" rel="noopener">Перейти к материалу</a></p>
     </div>
   </div>
 
@@ -83,7 +83,7 @@
 var CONFIG = {
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec',
   ATTEMPTS: 6,
-  PART1_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/'   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
+  PART1_URL: ''   // <- адрес сайта 1 части (ссылка, которая зашита в QR-код)
 };
 
 var state = { code: '', planId: '', questions: [], idx: 0, choice: null, shownAt: 0, hidden: 0, answers: {}, busy: false };
