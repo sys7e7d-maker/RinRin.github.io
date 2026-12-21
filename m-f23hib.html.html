@@ -20,6 +20,7 @@ canvas{width:100%;height:380px;display:block;border-radius:6px;cursor:crosshair}
 .grad{height:10px;border-radius:5px;background:linear-gradient(90deg,hsl(120,65%,52%),hsl(60,65%,52%),hsl(0,65%,52%));max-width:300px;margin:6px 0 2px}
 .leg{display:flex;justify-content:space-between;max-width:300px;font-size:13px;color:var(--mut)}
 .small{color:var(--mut);font-size:15px;margin-top:10px}
+ .go{font:inherit;font-weight:600;font-size:17px;padding:14px 26px;background:var(--acc);color:var(--bg);border:0;border-radius:8px;cursor:pointer;margin:36px 0 20px}
 </style></head><body><main>
 <h1>Ряд Тейлора: горный пейзаж</h1>
 <p><b>Что такое ряд Тейлора.</b> Это способ заменить сложную кривую простым многочленом (сумма вида c₀ + c₁x + c₂x² + …), который повторяет её рядом с выбранной точкой. Для вычислений это очень удобно: многочлен считается только сложением и умножением. Так компьютеры считают sin, cos и eˣ, а физики упрощают формулы вроде колебаний маятника.</p>
@@ -33,8 +34,14 @@ canvas{width:100%;height:380px;display:block;border-radius:6px;cursor:crosshair}
 <div class="stage" id="stage"></div>
 <p class="small" id="fnote"></p>
 <p class="small" id="hover">Проведите пальцем или курсором по склону: здесь покажется, на сколько метров набросок ошибается в этом месте.</p>
-
+<div style="text-align:center"><button class="go" id="toControl">Перейти к контрольному тесту</button></div>
 <script>
+ const CONFIG = {
+  TOPIC: 'TS',              // DE, TS или LO
+  STYLE: 'пространственный',       // вербальный / объектный / пространственный
+  CONTROL_URL: 'https://sys7e7d-maker.github.io/RinRin.github.io/control.html',   // реальный адрес контроля
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbx4PPlCWXVSjP9YC37KMRZXmVSyBDw12TPCgAUmDvthIgENF2nB-XAPPBKOIZDD717Z8w/exec'
+};
 const fact=k=>k<2?1:k*fact(k-1),$=s=>document.querySelector(s);
 const FN={
  sin:{f:Math.sin,c:k=>k%2?(((k-1)/2)%2?-1:1)/fact(k):0,R:0,t:"Горная гряда: волны вверх и вниз без конца. У такой горы набросок остаётся верным на всё большем участке, чем больше деталей."},
@@ -73,4 +80,29 @@ cv.addEventListener("pointermove",e=>{hx=e.clientX-cv.getBoundingClientRect().le
 $("#fn").onchange=e=>{F=FN[e.target.value];draw()};
 $("#n").oninput=e=>{n=+e.target.value;draw()};
 addEventListener("resize",draw);draw();
+ (function () {
+  const CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+  const PAGE = CONFIG.TOPIC + '|' + CONFIG.STYLE;
+  let active = 0, maxScroll = 0, lastAct = Date.now(), opens = 1;
+  try { const k = 'expopens_' + CODE; opens = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, opens); } catch (e) {}
+  ['scroll', 'click', 'touchstart', 'touchmove', 'mousemove', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 15000) active++; }, 1000);
+  addEventListener('scroll', () => {
+    const p = Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100);
+    if (p > maxScroll) maxScroll = Math.min(100, p);
+  }, { passive: true });
+  async function send() {
+    if (!CODE) return;
+    try { await fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true,
+      body: JSON.stringify({ action: 'pre_exp_log', code: CODE, page: PAGE, activeSec: active, scroll: maxScroll, opens: opens }) }); } catch (e) {}
+  }
+  setTimeout(send, 30000); setInterval(send, 60000);
+  addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+  document.getElementById('toControl').onclick = async () => {
+    await send();
+    const u = new URL(CONFIG.CONTROL_URL, location.href);
+    if (CODE) u.searchParams.set('c', CODE);
+    location.href = u.toString();
+  };
+})();
 </script></main></body></html>
